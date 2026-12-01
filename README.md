@@ -3,8 +3,8 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23587580.svg)](https://doi.org/10.5281/zenodo.23587580)
 
 This repository reproduces the data selection, absolute-magnitude statistics and
-comparison figures in T. Miller, *Radius, redshift, rotation, and radiation: the physical anti-de Sitter metric and entropic gravity* (2026), prepared for submission to JHEP. It compares the Hubble relation
-(q₀ = 1) with the de Sitter magnitude–redshift relation (appendix C of the paper) in three samples observed about a decade apart: the CfA Redshift Catalogue with the Hewitt & Burbidge quasar catalog (observations to 1995), SDSS-I/II (2000–2008) and DESI DR1 (2021–2022). The de Sitter relation used here is eq. (7) of Miller & Miller (1995), Ap&SS 227, 53.
+comparison figures in T. Miller, *Redshift and rotation in de Sitter's static metric: tests and a sign problem* (2026), prepared for submission to JHEP. It compares the Hubble relation
+(q₀ = 1) with the de Sitter magnitude–redshift relation (appendix C of the paper) in three samples observed about a decade apart: the CfA Redshift Catalogue with the Hewitt & Burbidge quasar catalog (observations to 1995), SDSS-I/II (2000–2008) and DESI DR1 (2021–2022). The de Sitter relation used here is eq. (7) of Miller & Miller (1995), Ap&SS 227, 53. The repository also holds the scripts for the paper's supernova comparison (section 5) and rotation-curve fits (section 6).
 
 | Script | Reproduces | Run time |
 |---|---|---|
@@ -13,6 +13,8 @@ comparison figures in T. Miller, *Radius, redshift, rotation, and radiation: the
 | `desi_bright_selection.py` | DESI DR1 bright-time sample and its statistics | ~10 min (`--test`: 1% slice) |
 | `make_density_map.py` | the paper's figures: the distribution of absolute magnitude at each redshift (de Sitter and Hubble, each relative to its overall median) and, for the appendix, of apparent magnitude; CfA, SDSS and DESI; PDF and PNG. It also prints the paper's table (medians, spans of the running medians, slopes) and the q₀ check | ~1 min |
 | `make_cutoff_figures.py` | the redshift-cutoff figure (predicted dN/dz for a uniform population in the static de Sitter metric, normalized to unit area) and the appendix A figure of volume, surface area and circumference against each radial coordinate; PDF and PNG; no data needed | seconds |
+| `make_supernova_figure.py` | the supernova figure: peak magnitudes of Pantheon+ Type Ia supernovae against redshift, with the de Sitter relation, the Hubble relation (q₀ = 1) and flat ΛCDM; PDF and PNG. It prints the numbers quoted in the paper's "Standard candles" subsection | seconds (includes a 0.6 MB download) |
+| `make_rotation_figures.py` | the rotation section: fits of an anti-de Sitter term to the 175 SPARC rotation curves, the paper's rotation table and two figures; PDF and PNG; `sparc_rotation_fits.csv` and `sparc_rotation_stats.txt` | ~1 min |
 | `make_figure.py` | supplementary figures from earlier versions: joint distributions of absolute magnitude (with galaxy and quasar running medians) and of apparent magnitude; PDF and PNG | ~1 min |
 
 ## Quick start
@@ -24,6 +26,8 @@ python sdss_legacy_selection.py        # writes sdss_legacy_sample.csv.gz
 python desi_bright_selection.py        # writes desi_dr1_main_bright_sample.csv.gz
 python make_density_map.py             # writes density_map_cfa_sdss_desi and apparent_density_map_cfa_sdss_desi (.png/.pdf); prints the table
 python make_cutoff_figures.py          # writes cutoff_number_redshift and volume_area_circumference (.png/.pdf)
+python make_supernova_figure.py        # writes supernova_magnitude_redshift (.png/.pdf) and supernova_stats.txt; downloads Pantheon+SH0ES.dat
+python make_rotation_figures.py        # needs the two SPARC files (section 6); writes rotation_examples, rotation_summary (.png/.pdf), sparc_rotation_fits.csv, sparc_rotation_stats.txt
 python make_figure.py                  # optional: supplementary figures absolute_magnitude_cfa_sdss_desi and apparent_magnitude_cfa_sdss_desi
 ```
 
@@ -159,13 +163,45 @@ All three selection scripts print the statistics before and after the cuts; the 
 | DESI DR1 bright (6,015,420) | de Sitter | 1.4 | 3.2 | 6.3 | −0.5 |
 | DESI DR1 bright | Hubble | 2.0 | 4.5 | 11.5 | −3.5 |
 
+## 5. Type Ia supernovae (Pantheon+)
+
+`make_supernova_figure.py` compares redshift–distance relations with Type Ia supernovae, whose peak magnitudes give relative distances without reference to redshift. It uses `Pantheon+SH0ES.dat` from the Pantheon+ release (Scolnic et al. 2022, ApJ 938, 113; `https://github.com/PantheonPlusSH0ES/DataRelease`, folder `Pantheon+_Data/4_DISTANCES_AND_COVAR`) and downloads the file if it is not next to the script. Of its 1,701 light curves, the 1,580 with `zHD` > 0.01 that are not Cepheid calibrators are used. Each relation gets one free constant (the weighted mean offset, with weights from `m_b_corr_err_DIAG`).
+
+| Relation | rms about the relation [mag] | χ² per degree of freedom |
+|---|---|---|
+| de Sitter, D_L = R [1 − (1+z)⁻²]^½ | 1.88 | 70.2 |
+| the same times (1+z)² | 1.19 | 28.5 |
+| Hubble, q₀ = 1 | 0.28 | 1.5 |
+| flat ΛCDM, Ω_m = 0.3 | 0.15 | 0.4 |
+
+For 0.01 < z < 0.1 the slope of magnitude against log₁₀ z is 5.11 for the standardized magnitudes (`m_b_corr`) and 4.84 for the raw peak magnitudes (`mB`, no correction for light-curve width, color or selection). A redshift proportional to distance gives 5; the de Sitter relation gives 2.36 over this range.
+
+## 6. Rotation curves (SPARC)
+
+`make_rotation_figures.py` fits the 175 rotation curves of the SPARC database (Lelli, McGaugh & Schombert 2016, AJ 152, 157). Put `MassModels_Lelli2016c.mrt` and `SPARC_Lelli2016c.mrt`, from `https://astroweb.case.edu/SPARC/`, next to the script. The model adds components in quadrature,
+
+    v² = V_gas|V_gas| + Υ (V_disk|V_disk| + 1.4 V_bul|V_bul|) + (c r / R)²,
+
+with two parameters per galaxy: the stellar mass-to-light ratio Υ at 3.6 µm, limited to 0.2–0.8, and the galaxy's own radius R (λ = −3/R²). The weights are SPARC's velocity errors.
+
+| Fit | Parameters per galaxy | Median χ² per degree of freedom | Galaxies below 1.5 |
+|---|---|---|---|
+| gas and stars only | 1 | 54.9 | 7 |
+| with the term, own R | 2 | 8.44 | 31 |
+| with the term, one R for all (71 Mpc) | 1 | 29.8 | 7 |
+| with a pseudo-isothermal dark halo | 3 | 0.59 | 126 |
+
+With the term free to take either sign, 171 galaxies prefer the anti-de Sitter sign and 4 the de Sitter sign. The fitted R has median 34 Mpc (16th–84th percentile 22–63 Mpc). The script also prints the R implied at each measured point, the lower bound on a shared R, the fits with distance and inclination free, and the fits with the mass-to-light ratio free.
+
+If `Pantheon+SH0ES.dat` is present (run `make_supernova_figure.py` first), the script also recomputes the 97 SPARC distances that were derived from redshift with the Hubble law, using the de Sitter relation calibrated on the 36 Cepheid host galaxies of that table (R = 253 Mpc), and refits: the median χ² per degree of freedom stays at 8.44 and the median R becomes 41 Mpc.
+
 ## Citing this code
 
 Please cite the Zenodo archive: T. Miller, *Magnitude–redshift analysis of CfA, SDSS and DESI galaxies and quasars*, Zenodo (2026), doi:[10.5281/zenodo.23587580](https://doi.org/10.5281/zenodo.23587580). This DOI always resolves to the latest version. Version v1.1.0 is doi:[10.5281/zenodo.23617979](https://doi.org/10.5281/zenodo.23617979); v1.0.0 is doi:[10.5281/zenodo.23587581](https://doi.org/10.5281/zenodo.23587581).
 
 ## Data credits
 
-When using these data, please cite the CfA Redshift Catalogue (Huchra et al. 1995, CDS VII/193) and its description (Huchra et al. 1992, Bull. Inf. CDS 41, 31), the Hewitt & Burbidge (1993) quasar catalog, SDSS DR17 (Abdurro'uf et al. 2022), DR16Q (Lyke et al. 2020), DESI DR1 (DESI Collaboration 2026) and Astro Data Lab (Nikutta et al. 2020).
+For the supernova and rotation scripts, please cite Pantheon+ (Scolnic et al. 2022, ApJ 938, 113), the Cepheid distances of Riess et al. (2022, ApJL 934, L7) and SPARC (Lelli, McGaugh & Schombert 2016, AJ 152, 157). When using these data, please cite the CfA Redshift Catalogue (Huchra et al. 1995, CDS VII/193) and its description (Huchra et al. 1992, Bull. Inf. CDS 41, 31), the Hewitt & Burbidge (1993) quasar catalog, SDSS DR17 (Abdurro'uf et al. 2022), DR16Q (Lyke et al. 2020), DESI DR1 (DESI Collaboration 2026) and Astro Data Lab (Nikutta et al. 2020).
 
 ## License
 

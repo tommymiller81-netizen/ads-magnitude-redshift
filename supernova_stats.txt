@@ -1,0 +1,10 @@
+light curves in the table 1701; used (not calibrators, z > 0.01) 1580; z from 0.0102 to 2.261
+  de Sitter  all z: rms 1.88 mag, chi2/dof 70.2
+  Hubble     all z: rms 0.28 mag, chi2/dof 1.5
+  LCDM       all z: rms 0.15 mag, chi2/dof 0.4
+  de Sitter x (1+z)^0.5 all z: rms 1.70 mag, chi2/dof 57.6
+  de Sitter x (1+z)^1 all z: rms 1.52 mag, chi2/dof 46.5
+  de Sitter x (1+z)^2 all z: rms 1.19 mag, chi2/dof 28.5
+slope of m on log10 z, 0.01 < z < 0.1 (n = 620): standardized 5.11, raw peak 4.84
+medians at z = 0.0111 (n = 19) and z = 0.1074 (n = 50): observed fading 4.93 mag; de Sitter 2.31; Hubble 4.92; change of de Sitter absolute magnitude 2.62 mag
+de Sitter relation, local slope d(5 log10 D_L)/d log10 z: 2.36 between z = 0.01 and 0.1
