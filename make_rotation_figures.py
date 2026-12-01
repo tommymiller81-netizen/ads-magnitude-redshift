@@ -312,10 +312,11 @@ def summary_figure(mm, res):
     p = point_table(mm)
     for gid, g in p.groupby("ID"):
         b.plot(g.r, g.Rimp, lw=0.35, color="0.62", zorder=1)
-    for (gid, name, _), col, xy in zip(EXAMPLES, (OK["blue"], OK["green"], OK["vermilion"]), [(0.085, 4), (0.085, 350), (12, 1.5)]):
+    for (gid, name, _), col, xy, ha in zip(EXAMPLES, (OK["blue"], OK["green"], OK["vermilion"]), [(0.085, 45), (2.4, 2.1), (12, 1.5)], ("left", "left", "left")):
         g = p[p.ID == gid]; b.plot(g.r, g.Rimp, lw=1.5, color=col, zorder=3)
-        b.annotate(name, xy=(g.r.iloc[0], g.Rimp.iloc[0]), xytext=xy, fontsize=7, color=col, ha="left", va="center",
-                   arrowprops=dict(arrowstyle="-", lw=0.5, color=col, shrinkA=1, shrinkB=2))
+        b.annotate(name, xy=(g.r.iloc[0], g.Rimp.iloc[0]), xytext=xy, fontsize=7, color=col, ha=ha, va="center", zorder=5,
+                   path_effects=[pe.withStroke(linewidth=2.0, foreground="white")],
+                   arrowprops=dict(arrowstyle="-", lw=0.6, color=col, shrinkA=2, shrinkB=2))
     b.set_xscale("log"); b.set_yscale("log"); b.set_xlim(0.07, 160); b.set_ylim(0.8, 1500)
     b.xaxis.set_major_formatter(fmt); b.yaxis.set_major_formatter(fmt)
     b.set_xlabel("radius (kpc)"); b.set_ylabel("R implied at each point (Mpc)")
@@ -384,19 +385,23 @@ def thumbnail_figures(mm, res, zned, nrow=9, ncol=7, big=6.5, mid=5.0, small=4.3
     else:                                                 # one sequence without groups: "z" (redshift, rising) or "slope" (outer slope, falling)
         key = zned.reindex(res.index) if order == "z" else res.slope_out
         cells = [("gal", gid) for gid in key.sort_values(ascending=(order == "z"), na_position="last", kind="stable").index]
-    per = nrow * ncol; cells += [None] * (-len(cells) % per); figs = []
-    for p in range(len(cells) // per):
-        fig, axs = plt.subplots(nrow, ncol, figsize=(5.9, 7.9))
-        fig.subplots_adjust(left=0.07, right=0.995, top=0.981, bottom=0.073, wspace=0.50, hspace=0.76)
-        for ax, c in zip(axs.flat, cells[p * per:(p + 1) * per]):
+    per = nrow * ncol; pages = [cells[i:i + per] for i in range(0, len(cells), per)]; figs = []
+    FULL, BOT, TOP, HS = 7.9, 0.577, 0.150, 0.76                      # full page height, bottom and top margins [in], hspace
+    ph = (FULL - BOT - TOP) / (nrow + (nrow - 1) * HS)                # panel height [in], the same on every page
+    for page in pages:
+        nr = int(np.ceil(len(page) / ncol)); page = page + [None] * (nr * ncol - len(page))
+        H = BOT + TOP + ph * (nr + (nr - 1) * HS)                     # a short last page is only as tall as its rows
+        fig, axs = plt.subplots(nr, ncol, figsize=(5.9, H), squeeze=False)
+        fig.subplots_adjust(left=0.07, right=0.995, top=1 - TOP / H, bottom=BOT / H, wspace=0.50, hspace=HS)
+        for ax, c in zip(axs.flat, page):
             if c is None:
                 ax.set_visible(False)
             elif c[0] == "card":
                 card(ax, *c[1:])
             else:
                 panel(ax, mm[mm.ID == c[1]], res.loc[c[1]])
-        fig.text(0.5325, 0.037, "angular radius (arcmin)", fontsize=big, ha="center")
-        fig.text(0.012, 0.527, r"rotation velocity (km s$^{-1}$)", fontsize=big, rotation=90, va="center")
+        fig.text(0.5325, 0.292 / H, "angular radius (arcmin)", fontsize=big, ha="center")
+        fig.text(0.012, (BOT + (H - BOT - TOP) / 2) / H, r"rotation velocity (km s$^{-1}$)", fontsize=big, rotation=90, va="center")
         h = [plt.Line2D([], [], marker="o", ms=1.6, mew=0, color="0.1", lw=0.4), plt.Line2D([], [], color=OK["vermilion"], lw=1.1),
              plt.Line2D([], [], color="0.5", lw=0.8, ls=(0, (3, 1.5)))]
         fig.legend(h, ["observed", r"fit with $\lambda$", r"fit without $\lambda$ (gas and stars alone)"], loc="lower center",
@@ -426,5 +431,5 @@ if __name__ == "__main__":
     save(examples_figure(mm, res, zned), os.path.join(HERE, "rotation_examples"))
     save(summary_figure(mm, res), os.path.join(HERE, "rotation_summary"))
     with matplotlib.rc_context({"savefig.bbox": "standard"}):          # every page keeps its exact size
-        for k, fig in enumerate(thumbnail_figures(mm, res, zned), 1):
+        for k, fig in enumerate(thumbnail_figures(mm, res, zned, order="z" if len(zned) else "shape"), 1):     # the paper orders them by redshift
             save(fig, os.path.join(HERE, f"rotation_thumbnails_{k}"))
