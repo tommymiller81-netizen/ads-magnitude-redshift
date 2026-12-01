@@ -52,7 +52,7 @@ SHAPES = [("rising", "outer slope above 0.3", lambda x: x > 0.3),            # s
           ("flat", "outer slope \u22120.1 to 0.1", lambda x: (x >= -0.1) & (x <= 0.1)),
           ("falling", "outer slope below \u22120.1", lambda x: x < -0.1)]
 GOOD = 1.5                              # chi^2 per degree of freedom below this is counted
-EXAMPLES = [("UGC12732", "UGC 12732", "rising"), ("NGC4183", "NGC 4183", "flat"), ("UGC12506", "UGC 12506", "falling")]
+EXAMPLES = [("UGC12732", "UGC 12732", "rising"), ("NGC4183", "NGC 4183", "flat")]
 H0 = 75.0                               # km/s/Mpc, as in the paper's Redshift section
 H0_SPARC = 73.0                         # km/s/Mpc, used by SPARC for its Hubble-flow distances
 OK = dict(orange="#E69F00", sky="#56B4E9", green="#009E73", blue="#0072B2", vermilion="#D55E00")
@@ -263,9 +263,11 @@ def save(fig, out):
     fig.savefig(out + ".pdf"); fig.savefig(out + ".png", dpi=300)
 
 
-def examples_figure(mm, res, zned):
-    """Three examples. The horizontal axis is the angular radius, r/D with SPARC's distance D, in arcminutes."""
-    fig, axs = plt.subplots(1, 3, figsize=(5.9, 2.5), gridspec_kw=dict(wspace=0.32))
+def examples_figure(mm, res, zned=None):
+    """Example fits. Above each panel: the galaxy and the shape of its curve; no text inside the panels (the caption of the paper gives the fitted values). The panels share
+    the vertical scale. The horizontal axis is the angular radius, r/D with SPARC's distance D, in arcminutes."""
+    fig, axs = plt.subplots(1, len(EXAMPLES), figsize=(5.9, 2.7), sharey=True, gridspec_kw=dict(wspace=0.10))
+    top = 0.0
     for ax, (gid, name, kind) in zip(axs, EXAMPLES):
         g = mm[mm.ID == gid]; a = arrays(g); r = res.loc[gid]; s = (C_KMS / r.R_own / 1e3) ** 2
         x = arcmin(g.r.values, r.D); rr = np.linspace(0, g.r.max() * 1.03, 200)
@@ -273,15 +275,14 @@ def examples_figure(mm, res, zned):
         ax.plot(x, np.sqrt(r.ups_own * a["star"]), color=OK["orange"], lw=1.1, ls=(0, (4, 2)), label="stars")
         ax.plot(arcmin(rr, r.D), np.sqrt(s) * rr, color=OK["blue"], lw=1.1, ls=(0, (5, 1.5, 1, 1.5)), label=r"$\lambda$ term, $c\,r/\mathrm{R}$")
         ax.plot(x, vmodel(a, r.ups_own, s), color=OK["vermilion"], lw=1.7, label="sum in quadrature (fit)")
-        ax.errorbar(x, g.Vobs, yerr=g.eV, fmt="o", ms=2.2, color="0.1", elinewidth=0.6, capsize=0, zorder=5, label="observed")
-        top = max((g.Vobs + g.eV).max(), vmodel(a, r.ups_own, s).max())
-        ax.set_ylim(0, 1.78 * top); ax.set_xlim(0, x.max() * 1.05)
-        ax.xaxis.set_major_locator(MaxNLocator(4, steps=[1, 2, 5, 10]))
+        ax.errorbar(x, g.Vobs, yerr=g.eV, fmt="o", ms=2.6, color="0.1", elinewidth=0.6, capsize=0, zorder=5, label="observed")
+        top = max(top, (g.Vobs + g.eV).max(), vmodel(a, r.ups_own, s).max())
+        ax.set_xlim(0, x.max() * 1.05); ax.xaxis.set_major_locator(MaxNLocator(5, steps=[1, 2, 5, 10]))
         ax.text(0.0, 1.03, name, transform=ax.transAxes, fontsize=9, fontweight="bold", va="bottom")
-        ax.text(0.05, 0.97, f"{kind} curve\nR = {r.R_own:.0f} Mpc\nmass-to-light ratio {r.ups_own:.1f}\n" + rf"$\chi^2$/dof = {fmt_chi(r.chi2r_own)}"
-                + (f"\nredshift {fmt_z(zned[gid])}" if gid in zned.index else ""), transform=ax.transAxes, fontsize=7.5, va="top", linespacing=1.35)
+        ax.text(1.0, 1.03, f"{kind} curve", transform=ax.transAxes, fontsize=8, va="bottom", ha="right", color="0.25")
+    axs[0].set_ylim(0, 20 * np.ceil(1.05 * top / 20)); axs[0].yaxis.set_major_locator(MultipleLocator(20))
     axs[0].set_ylabel(r"rotation velocity (km s$^{-1}$)")
-    fig.text(0.5, 0.0, "angular radius (arcmin)", fontsize=9, ha="center", va="top")            # one label for the three panels
+    fig.text(0.5, 0.0, "angular radius (arcmin)", fontsize=9, ha="center", va="top")            # one label for the panels
     h, l = axs[0].get_legend_handles_labels(); order = [4, 3, 2, 1, 0]
     fig.legend([h[i] for i in order], [l[i] for i in order], loc="upper center", bbox_to_anchor=(0.5, -0.07), ncol=5, fontsize=7.5,
                handlelength=2.1, columnspacing=1.2, handletextpad=0.5)
