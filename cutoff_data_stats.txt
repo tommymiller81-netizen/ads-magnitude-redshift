@@ -1,0 +1,34 @@
+Redshift-cutoff comparison with quasars and strong radio sources (cutoff_data.py). D_L = r1, no K-correction.
+Each subset is complete under D_L = r1 over [z_a, z_b]; the curve's amplitude is fitted to its total.
+
+### SDSS: 52161 uniform DR7 quasars, 15 < i < 19.1; 52161 in 0.3 <= z < 5.0; always visible (15.973 < M < 19.131): N = 36759
+   Kolmogorov-Smirnov test against the predicted distribution: D = 0.214, p below double precision; asymptotic 2 exp(-2 N D^2) = 10^-1468
+   z 0.30-1.50: observed  16979  predicted  20943.0  obs/pred  0.81
+   z 1.50-2.70: observed  17788  predicted   8654.5  obs/pred  2.06
+   z 2.70-3.90: observed   1818  predicted   4556.0  obs/pred  0.40
+   z 3.90-5.00: observed    174  predicted   2605.5  obs/pred  0.07
+   median redshift: observed 1.55, predicted 1.27
+
+### Parkes: 441 quasars, 368 with measured z; 368 in 0.15 <= z < 5.0; always visible (-inf < M < 0.031): N = 302
+   Kolmogorov-Smirnov test against the predicted distribution: D = 0.259, p = 2.3e-18
+   z 0.15-1.36: observed    136  predicted    173.9  obs/pred  0.78
+   z 1.36-2.57: observed    137  predicted     70.4  obs/pred  1.95
+   z 2.57-3.79: observed     28  predicted     36.0  obs/pred  0.78
+   z 3.79-5.00: observed      1  predicted     21.7  obs/pred  0.05
+   median redshift: observed 1.44, predicted 1.12
+
+### 2-Jy: 233 sources (84 quasars), 191 with measured z; 153 in 0.05 <= z < 3.0; always visible (-inf < M < 0.070): N = 57
+   Kolmogorov-Smirnov test against the predicted distribution: D = 0.192, p = 0.026
+   z 0.05-0.94: observed     28  predicted     30.5  obs/pred  0.92
+   z 0.94-1.82: observed     20  predicted     15.7  obs/pred  1.27
+   z 1.82-2.41: observed      6  predicted      6.3  obs/pred  0.96
+   z 2.41-3.00: observed      3  predicted      4.5  obs/pred  0.67
+   median redshift: observed 0.97, predicted 0.86
+
+### 3CRR: 173 sources (43 quasars), 171 with measured z; 149 in 0.05 <= z < 2.5; always visible (-inf < M < 0.092): N = 61
+   Kolmogorov-Smirnov test against the predicted distribution: D = 0.194, p = 0.017
+   z 0.05-0.79: observed     25  predicted     30.4  obs/pred  0.82
+   z 0.79-1.52: observed     29  predicted     17.7  obs/pred  1.64
+   z 1.52-2.01: observed      6  predicted      7.4  obs/pred  0.81
+   z 2.01-2.50: observed      1  predicted      5.5  obs/pred  0.18
+   median redshift: observed 0.86, predicted 0.79

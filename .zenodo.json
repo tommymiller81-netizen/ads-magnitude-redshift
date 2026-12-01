@@ -8,5 +8,5 @@
       "name": "Miller, Thomas"
     }
   ],
-  "description": "Scripts that rebuild the CfA, SDSS and DESI galaxy and quasar samples from the public catalogs and reproduce the magnitude–redshift statistics and figures of the accompanying paper (T. Miller, 'Redshift and rotation in de Sitter's static metric: tests and a sign problem', 2026)."
+  "description": "Scripts that rebuild the CfA, SDSS and DESI galaxy and quasar samples from the public catalogs and reproduce the magnitude–redshift statistics and figures of the accompanying paper (T. Miller, 'De Sitter reconsidered: redshift, rotation, and the rest', 2026)."
 }
