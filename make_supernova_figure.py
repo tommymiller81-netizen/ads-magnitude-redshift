@@ -75,22 +75,52 @@ def statistics(sn, d):
 
 
 def figure(d):
-    z, m, e = d.zHD.values, d.m_b_corr.values, d.m_b_corr_err_DIAG.values
-    zz = np.logspace(np.log10(ZMIN), np.log10(2.3), 300); order = np.argsort(z)
-    fig, (ax, axr) = plt.subplots(2, 1, figsize=(4.8, 4.2), sharex=True, gridspec_kw=dict(height_ratios=[2.2, 1], hspace=0.08))
-    ax.plot(z, m, ".", ms=2.2, color="0.55", mec="none", zorder=1, label="Type Ia supernovae")
-    for _, label, f, col, ls in LAWS:
-        off, res, _, _ = fit(z, m, e, f)
-        ax.plot(zz, 5 * np.log10(f(zz)) + off, color=col, ls=ls, lw=1.5, zorder=3, label=label)
-        zs, rs, nb = z[order], res[order], 40
-        axr.plot([np.median(zs[i:i + nb]) for i in range(0, len(zs) - nb, nb // 2)],
-                 [np.median(rs[i:i + nb]) for i in range(0, len(zs) - nb, nb // 2)], color=col, ls=ls, lw=1.5)
-    axr.axhline(0, color="0.3", lw=0.6)
-    ax.set_xscale("log"); ax.set_xlim(ZMIN, 2.4); axr.set_ylim(-4.2, 2.2)
-    ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
-    ax.set_ylabel("peak magnitude"); axr.set_ylabel("data minus relation\n(mag)"); axr.set_xlabel("redshift $z$")
-    h, l = ax.get_legend_handles_labels()
-    fig.legend(h, l, loc="upper center", bbox_to_anchor=(0.52, 0.03), ncol=2, fontsize=7.5, handlelength=2.2, columnspacing=1.2)
+    # One panel with the axes, panel size, line styles and colors of each panel of the redshift
+    # figure (make_density_map.py): log10 z on XLIM; M = m_b_corr - 5 log10 D_L(z) for each relation,
+    # relative to its overall median, on -10..+12 mag, magnitudes increasing upward. Solid lines are
+    # running medians (40 light curves per window, half overlapping), dashed lines the 16th and 84th
+    # percentiles (not drawn for flat LCDM, which lies on the Hubble relation).
+    from matplotlib.lines import Line2D
+    from matplotlib.ticker import FixedLocator, MultipleLocator
+    from matplotlib.offsetbox import AnchoredOffsetbox, HPacker, TextArea
+    from make_figure import XLIM, neg
+    EDGE = {"de Sitter": "#00664a", "Hubble": "#9b4a7e", "LCDM": BLUE}   # line colors of the redshift figure
+    z, m = d.zHD.values, d.m_b_corr.values
+    order = np.argsort(z); lz = np.log10(z)[order]
+    f1, a1 = plt.subplots(3, 1, figsize=(5.8, 6.9), sharex=True, gridspec_kw=dict(hspace=0.62))
+    p = a1[0].get_position(); W, H, L = p.width * 5.8, p.height * 6.9, p.x0 * 5.8; plt.close(f1)
+    B, T = 0.95, 0.40; FH = B + H + T                                    # same panel size in inches
+    fig = plt.figure(figsize=(5.8, FH)); ax = fig.add_axes([L / 5.8, B / FH, W / 5.8, H / FH])
+    nb = 40; idx = range(0, len(z) - nb, nb // 2)
+    xs = np.array([np.median(lz[i:i + nb]) for i in idx]); span = {}
+    for key, _, f, _, _ in LAWS:
+        M = m - 5 * np.log10(f(z)); M = (M - np.median(M))[order]
+        med = np.array([np.median(M[i:i + nb]) for i in idx])
+        ax.plot(xs, med, color=EDGE[key], lw=1.3, ls="-" if key != "LCDM" else (0, (1, 1.5)), zorder=5)
+        span[key] = float(med.max() - med.min())
+    ax.axhline(0, color="0.15", lw=0.7, ls=(0, (1, 1.6)), zorder=4)
+    ax.set_xlim(*XLIM); ax.set_ylim(-10.0, 12.0)
+    ax.yaxis.set_major_locator(FixedLocator([-8, -4, 0, 4, 8])); ax.yaxis.set_minor_locator(MultipleLocator(1))
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: neg(f"{v:+.0f}") if v else "0"))
+    ax.xaxis.set_major_locator(MultipleLocator(0.5)); ax.xaxis.set_minor_locator(MultipleLocator(0.25))
+    ax.set_ylabel(r"$M - M_{\rm median}$ (mag)"); ax.set_xlabel(r"$\log_{10} z$")
+    for x in np.arange(-2.5, 0.5 + 1e-9, 0.25):                         # N row, as in the redshift figure
+        n = int(((lz >= x - 0.125) & (lz < x + 0.125)).sum())
+        if n:
+            ax.text(x, 1.015, str(n) if n < 1000 else f"{n / 1e3:.1f}k", transform=ax.get_xaxis_transform(),
+                    ha="center", va="bottom", fontsize=7, color="0.4")
+    ax.text(-0.012, 1.015, "N", transform=ax.transAxes, ha="right", va="bottom", fontsize=7, color="0.4")
+    ax.set_title(r"$\mathbf{Supernovae}$", loc="left", pad=15)
+    parts = [("medians span ", "0.35"), (f"de Sitter {span['de Sitter']:.1f} mag", EDGE["de Sitter"]),
+             (", ", "0.35"), (f"Hubble {span['Hubble']:.1f} mag", EDGE["Hubble"])]
+    box = HPacker(children=[TextArea(t, textprops=dict(color=c, fontsize=8)) for t, c in parts], align="baseline", pad=0, sep=0)
+    ax.add_artist(AnchoredOffsetbox(loc="lower right", child=box, pad=0, borderpad=0, frameon=False,
+                                    bbox_to_anchor=(1.0, 1.115), bbox_transform=ax.transAxes))
+    handles = [Line2D([0], [0], color=EDGE["de Sitter"], lw=1.3, label="de Sitter"),
+               Line2D([0], [0], color=EDGE["Hubble"], lw=1.3, label="Hubble"),
+               Line2D([0], [0], color=EDGE["LCDM"], lw=1.3, ls=(0, (1, 1.5)), label=r"flat $\Lambda$CDM"),
+               Line2D([0], [0], color="0.15", lw=0.7, ls=(0, (1, 1.6)), label="overall median")]
+    ax.legend(handles=handles, loc="upper center", ncol=4, bbox_to_anchor=(0.5, -0.30), handlelength=1.6, columnspacing=1.4)
     fig.patch.set_edgecolor(fig.patch.get_facecolor())
     for a_ in fig.axes:
         a_.patch.set_edgecolor(a_.patch.get_facecolor())
