@@ -264,7 +264,7 @@ def save(fig, out):
 
 
 def examples_figure(mm, res, zned=None):
-    """Example fits. Above each panel: the galaxy and the shape of its curve; no text inside the panels (the caption of the paper gives the fitted values). The panels share
+    """Example fits, with no text inside the panels (the caption of the paper gives the fitted values). The panels share
     the vertical scale. The horizontal axis is the angular radius, r/D with SPARC's distance D, in arcminutes."""
     fig, axs = plt.subplots(1, len(EXAMPLES), figsize=(5.9, 2.7), sharey=True, gridspec_kw=dict(wspace=0.10))
     top = 0.0
@@ -279,7 +279,6 @@ def examples_figure(mm, res, zned=None):
         top = max(top, (g.Vobs + g.eV).max(), vmodel(a, r.ups_own, s).max())
         ax.set_xlim(0, x.max() * 1.05); ax.xaxis.set_major_locator(MaxNLocator(5, steps=[1, 2, 5, 10]))
         ax.text(0.0, 1.03, name, transform=ax.transAxes, fontsize=9, fontweight="bold", va="bottom")
-        ax.text(1.0, 1.03, f"{kind} curve", transform=ax.transAxes, fontsize=8, va="bottom", ha="right", color="0.25")
     axs[0].set_ylim(0, 20 * np.ceil(1.05 * top / 20)); axs[0].yaxis.set_major_locator(MultipleLocator(20))
     axs[0].set_ylabel(r"rotation velocity (km s$^{-1}$)")
     fig.text(0.5, 0.0, "angular radius (arcmin)", fontsize=9, ha="center", va="top")            # one label for the panels
@@ -345,8 +344,9 @@ def fmt_chi(x):
 HALO = [pe.withStroke(linewidth=1.6, foreground="white")]      # opaque white outline keeps the numbers off the data
 
 
-def thumbnail_figures(mm, res, zned, nrow=9, ncol=7, big=6.5, mid=5.0, small=4.3):
-    """All galaxies on pages of nrow x ncol panels, grouped by shape and ordered by outer slope within a group.
+def thumbnail_figures(mm, res, zned, nrow=9, ncol=7, big=6.5, mid=5.0, small=4.3, order="shape"):
+    """All galaxies on pages of nrow x ncol panels: order="shape" groups them by shape and orders them by outer slope
+    within a group; order="z" or "slope" gives one sequence without groups.
     Each group starts on a new row with a card that names it. The horizontal axis is the angular radius, r/D with
     SPARC's distance D, in arcminutes. Each panel carries chi^2 per degree of freedom of the fit
     with the term and, below it, the redshift listed by NED (the angular diameter out to the last measured point, in arcminutes,
@@ -375,11 +375,15 @@ def thumbnail_figures(mm, res, zned, nrow=9, ncol=7, big=6.5, mid=5.0, small=4.3
                 fontsize=mid, va="top", linespacing=1.5, color="0.2")
 
     cells = []
-    for name, rule, f in SHAPES + [("no slope", "too few points", lambda x: x.isna())]:
-        sub = res[f(res.slope_out)]
-        sub = sub.sort_values("slope_out", ascending=False, kind="stable") if sub.slope_out.notna().any() else sub.sort_index()
-        block = [("card", name.capitalize(), rule, sub)] + [("gal", gid) for gid in sub.index]
-        cells += block + [None] * (-len(block) % ncol)
+    if order == "shape":                                  # groups by shape, each starting on a new row with a card
+        for name, rule, f in SHAPES + [("no slope", "too few points", lambda x: x.isna())]:
+            sub = res[f(res.slope_out)]
+            sub = sub.sort_values("slope_out", ascending=False, kind="stable") if sub.slope_out.notna().any() else sub.sort_index()
+            block = [("card", name.capitalize(), rule, sub)] + [("gal", gid) for gid in sub.index]
+            cells += block + [None] * (-len(block) % ncol)
+    else:                                                 # one sequence without groups: "z" (redshift, rising) or "slope" (outer slope, falling)
+        key = zned.reindex(res.index) if order == "z" else res.slope_out
+        cells = [("gal", gid) for gid in key.sort_values(ascending=(order == "z"), na_position="last", kind="stable").index]
     per = nrow * ncol; cells += [None] * (-len(cells) % per); figs = []
     for p in range(len(cells) // per):
         fig, axs = plt.subplots(nrow, ncol, figsize=(5.9, 7.9))
