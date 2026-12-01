@@ -25,7 +25,7 @@ Data (next to this script): MassModels_Lelli2016c.mrt and SPARC_Lelli2016c.mrt f
 Lelli, McGaugh & Schombert 2016, AJ 152, 157 (https://astroweb.case.edu/SPARC/).
 Outputs: sparc_rotation_fits.csv, sparc_rotation_stats.txt, rotation_examples, rotation_summary and
 rotation_thumbnails_1 to _3 (.pdf for JHEP, .png previews). The captions are in the paper (LaTeX).
-In rotation_examples and the thumbnails the horizontal axis is the angular radius, r/D with SPARC's distance D.
+In rotation_examples, panel b of rotation_summary and the thumbnails the horizontal axis is the angular radius, r/D with SPARC's distance D.
 Redshifts printed in those figures are read from sparc_ned_redshifts.csv (fetch_ned_redshifts.py; NASA/IPAC Extragalactic Database).
 
 Usage:  python make_rotation_figures.py
@@ -288,7 +288,7 @@ def examples_figure(mm, res, zned=None):
     return fig
 
 
-def summary_figure(mm, res):
+def summary_figure(mm, res, bx="arcmin"):
     fmt = FuncFormatter(lambda v, _: f"{v:g}")
     fig = plt.figure(figsize=(5.7, 2.75))            # 5.9 in wide with labels; JHEP text width is 5.95 in
     a = fig.add_axes([0.085, 0.30, 0.335, 0.62]); b = fig.add_axes([0.545, 0.30, 0.30, 0.62])
@@ -309,19 +309,27 @@ def summary_figure(mm, res):
                    arrowprops=dict(arrowstyle="-", lw=0.5, color="0.3", shrinkA=1, shrinkB=3))
     a.legend(loc="upper center", bbox_to_anchor=(0.5, -0.27), fontsize=7, handletextpad=0.1, markerscale=1.4, borderaxespad=0)
     # b: R implied at each point; c: the fitted R of each galaxy on the same axis
+    # horizontal axis of b: "arcmin" (angular radius, r/D with SPARC's distance), "fraction" (r / last measured radius) or "kpc"
     p = point_table(mm)
+    if bx == "arcmin":
+        p["x"] = arcmin(p.r.values, p.ID.map(res.D).values); xlab, xlim, lab = "angular radius (arcmin)", (0.02, 60), [(0.027, 45), (0.6, 2.1), (0, 0)]
+    elif bx == "fraction":
+        p["x"] = p.r / p.ID.map(mm.groupby("ID").r.max()); xlab, xlim, lab = "radius / last measured radius", (0.008, 1.25), [(0.0105, 60), (0.11, 2.1), (0, 0)]
+    else:
+        p["x"] = p.r; xlab, xlim, lab = "radius (kpc)", (0.07, 160), [(0.085, 45), (2.4, 2.1), (12, 1.5)]
     for gid, g in p.groupby("ID"):
-        b.plot(g.r, g.Rimp, lw=0.35, color="0.62", zorder=1)
-    for (gid, name, _), col, xy, ha in zip(EXAMPLES, (OK["blue"], OK["green"], OK["vermilion"]), [(0.085, 45), (2.4, 2.1), (12, 1.5)], ("left", "left", "left")):
-        g = p[p.ID == gid]; b.plot(g.r, g.Rimp, lw=1.5, color=col, zorder=3)
-        b.annotate(name, xy=(g.r.iloc[0], g.Rimp.iloc[0]), xytext=xy, fontsize=7, color=col, ha=ha, va="center", zorder=5,
+        b.plot(g.x, g.Rimp, lw=0.35, color="0.62", zorder=1)
+    for (gid, name, _), col, xy in zip(EXAMPLES, (OK["blue"], OK["green"], OK["vermilion"]), lab):
+        g = p[p.ID == gid]; b.plot(g.x, g.Rimp, lw=1.5, color=col, zorder=3)
+        b.annotate(name, xy=(g.x.iloc[0], g.Rimp.iloc[0]), xytext=xy, fontsize=7, color=col, ha="left", va="center", zorder=5,
                    path_effects=[pe.withStroke(linewidth=2.0, foreground="white")],
                    arrowprops=dict(arrowstyle="-", lw=0.6, color=col, shrinkA=2, shrinkB=2))
-    b.set_xscale("log"); b.set_yscale("log"); b.set_xlim(0.07, 160); b.set_ylim(0.8, 1500)
+    b.set_xscale("log"); b.set_yscale("log"); b.set_xlim(*xlim); b.set_ylim(0.8, 1500)
     b.xaxis.set_major_formatter(fmt); b.yaxis.set_major_formatter(fmt)
-    b.set_xlabel("radius (kpc)"); b.set_ylabel("R implied at each point (Mpc)")
+    b.set_xlabel(xlab); b.set_ylabel("R implied at each point (Mpc)")
     b.plot([], [], lw=0.6, color="0.5", label="one line per galaxy")
     b.legend(loc="upper center", bbox_to_anchor=(0.5, -0.27), fontsize=7, handlelength=1.6, borderaxespad=0)
+
     fin = res.R_own[np.isfinite(res.R_own) & (res.R_own < 1500)]
     c.hist(fin, bins=np.logspace(0, 3.2, 33), orientation="horizontal", color="0.3", histtype="stepfilled", ec="none")
     c.tick_params(labelleft=False); c.set_xlabel("galaxies"); c.set_xlim(0, 36); c.set_xticks([0, 15, 30])
