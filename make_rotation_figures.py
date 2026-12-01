@@ -25,6 +25,8 @@ Data (next to this script): MassModels_Lelli2016c.mrt and SPARC_Lelli2016c.mrt f
 Lelli, McGaugh & Schombert 2016, AJ 152, 157 (https://astroweb.case.edu/SPARC/).
 Outputs: sparc_rotation_fits.csv, sparc_rotation_stats.txt, rotation_examples, rotation_summary and
 rotation_thumbnails_1 to _3 (.pdf for JHEP, .png previews). The captions are in the paper (LaTeX).
+In rotation_examples and the thumbnails the horizontal axis is the angular radius, r/D with SPARC's distance D.
+Redshifts printed in those figures are read from sparc_ned_redshifts.csv (fetch_ned_redshifts.py; NASA/IPAC Extragalactic Database).
 
 Usage:  python make_rotation_figures.py
 Requires: numpy, pandas, scipy, matplotlib (house style from make_figure.py).
@@ -50,11 +52,12 @@ SHAPES = [("rising", "outer slope above 0.3", lambda x: x > 0.3),            # s
           ("flat", "outer slope \u22120.1 to 0.1", lambda x: (x >= -0.1) & (x <= 0.1)),
           ("falling", "outer slope below \u22120.1", lambda x: x < -0.1)]
 GOOD = 1.5                              # chi^2 per degree of freedom below this is counted
-EXAMPLES = [("UGC12732", "UGC 12732", "rising"), ("ESO563-G021", "ESO 563-G021", "flat"), ("UGC12506", "UGC 12506", "falling")]
+EXAMPLES = [("UGC12732", "UGC 12732", "rising"), ("NGC4183", "NGC 4183", "flat"), ("UGC12506", "UGC 12506", "falling")]
 H0 = 75.0                               # km/s/Mpc, as in the paper's Redshift section
 H0_SPARC = 73.0                         # km/s/Mpc, used by SPARC for its Hubble-flow distances
 OK = dict(orange="#E69F00", sky="#56B4E9", green="#009E73", blue="#0072B2", vermilion="#D55E00")
 sq = lambda v: v * np.abs(v)
+arcmin = lambda r_kpc, D_Mpc: np.degrees(np.asarray(r_kpc) / (D_Mpc * 1e3)) * 60     # angle subtended by a radius, at SPARC's distance
 
 
 # ---------------------------------------------------------------- data
@@ -132,6 +135,15 @@ def fit_nuisance(a, D0, eD, i0, ei, lo=U_LO, hi=U_HI):
         if best is None or c2 < best[0]:
             best = (c2, o.x[2], o.x[3])
     return best
+
+
+def read_redshifts(path):
+    """Redshifts from NED (sparc_ned_redshifts.csv, written by fetch_ned_redshifts.py); an empty Series if the file is absent."""
+    return pd.read_csv(path).set_index("ID").z if os.path.exists(path) else pd.Series(dtype=float)
+
+
+def fmt_z(z):
+    return f"{z:.4f}".replace("-", "\u2212")
 
 
 def outer_slope(g):
@@ -251,25 +263,27 @@ def save(fig, out):
     fig.savefig(out + ".pdf"); fig.savefig(out + ".png", dpi=300)
 
 
-def examples_figure(mm, res):
+def examples_figure(mm, res, zned):
+    """Three examples. The horizontal axis is the angular radius, r/D with SPARC's distance D, in arcminutes."""
     fig, axs = plt.subplots(1, 3, figsize=(5.9, 2.5), gridspec_kw=dict(wspace=0.32))
     for ax, (gid, name, kind) in zip(axs, EXAMPLES):
         g = mm[mm.ID == gid]; a = arrays(g); r = res.loc[gid]; s = (C_KMS / r.R_own / 1e3) ** 2
-        rr = np.linspace(0, g.r.max() * 1.03, 200)
-        ax.plot(g.r, np.sqrt(np.abs(a["gas"])), color=OK["sky"], lw=1.1, ls=(0, (1, 1.5)), label="gas")
-        ax.plot(g.r, np.sqrt(r.ups_own * a["star"]), color=OK["orange"], lw=1.1, ls=(0, (4, 2)), label="stars")
-        ax.plot(rr, np.sqrt(s) * rr, color=OK["blue"], lw=1.1, ls=(0, (5, 1.5, 1, 1.5)), label=r"$\lambda$ term, $c\,r/\mathrm{R}$")
-        ax.plot(g.r, vmodel(a, r.ups_own, s), color=OK["vermilion"], lw=1.7, label="sum in quadrature (fit)")
-        ax.errorbar(g.r, g.Vobs, yerr=g.eV, fmt="o", ms=2.2, color="0.1", elinewidth=0.6, capsize=0, zorder=5, label="observed")
+        x = arcmin(g.r.values, r.D); rr = np.linspace(0, g.r.max() * 1.03, 200)
+        ax.plot(x, np.sqrt(np.abs(a["gas"])), color=OK["sky"], lw=1.1, ls=(0, (1, 1.5)), label="gas")
+        ax.plot(x, np.sqrt(r.ups_own * a["star"]), color=OK["orange"], lw=1.1, ls=(0, (4, 2)), label="stars")
+        ax.plot(arcmin(rr, r.D), np.sqrt(s) * rr, color=OK["blue"], lw=1.1, ls=(0, (5, 1.5, 1, 1.5)), label=r"$\lambda$ term, $c\,r/\mathrm{R}$")
+        ax.plot(x, vmodel(a, r.ups_own, s), color=OK["vermilion"], lw=1.7, label="sum in quadrature (fit)")
+        ax.errorbar(x, g.Vobs, yerr=g.eV, fmt="o", ms=2.2, color="0.1", elinewidth=0.6, capsize=0, zorder=5, label="observed")
         top = max((g.Vobs + g.eV).max(), vmodel(a, r.ups_own, s).max())
-        ax.set_ylim(0, 1.78 * top); ax.set_xlim(0, g.r.max() * 1.05); ax.set_xlabel("radius (kpc)")
+        ax.set_ylim(0, 1.78 * top); ax.set_xlim(0, x.max() * 1.05)
+        ax.xaxis.set_major_locator(MaxNLocator(4, steps=[1, 2, 5, 10]))
         ax.text(0.0, 1.03, name, transform=ax.transAxes, fontsize=9, fontweight="bold", va="bottom")
-        diam = 2 * np.degrees(g.r.max() / (r.D * 1e3)) * 60          # arcmin, out to the last measured point
         ax.text(0.05, 0.97, f"{kind} curve\nR = {r.R_own:.0f} Mpc\nmass-to-light ratio {r.ups_own:.1f}\n" + rf"$\chi^2$/dof = {fmt_chi(r.chi2r_own)}"
-                + f"\nangular diameter {diam:.1f}\u2032", transform=ax.transAxes, fontsize=7.5, va="top", linespacing=1.35)
+                + (f"\nredshift {fmt_z(zned[gid])}" if gid in zned.index else ""), transform=ax.transAxes, fontsize=7.5, va="top", linespacing=1.35)
     axs[0].set_ylabel(r"rotation velocity (km s$^{-1}$)")
+    fig.text(0.5, 0.0, "angular radius (arcmin)", fontsize=9, ha="center", va="top")            # one label for the three panels
     h, l = axs[0].get_legend_handles_labels(); order = [4, 3, 2, 1, 0]
-    fig.legend([h[i] for i in order], [l[i] for i in order], loc="upper center", bbox_to_anchor=(0.5, -0.03), ncol=5, fontsize=7.5,
+    fig.legend([h[i] for i in order], [l[i] for i in order], loc="upper center", bbox_to_anchor=(0.5, -0.07), ncol=5, fontsize=7.5,
                handlelength=2.1, columnspacing=1.2, handletextpad=0.5)
     return fig
 
@@ -288,7 +302,7 @@ def summary_figure(mm, res):
     a.xaxis.set_major_locator(MultipleLocator(0.5)); a.xaxis.set_minor_locator(MultipleLocator(0.1))
     a.set_xlabel("outer slope, d ln $v$ / d ln $r$"); a.set_ylabel(r"$\chi^2$ per degree of freedom")
     a.text(0.0, 0.012, "flat", fontsize=7, color="0.3", ha="center"); a.text(1.0, 0.03, r"$v \propto r$", fontsize=7, color="0.3", ha="right")
-    for (gid, name, _), xy in zip(EXAMPLES, [(0.40, 0.014), (0.30, 600), (-0.34, 0.045)]):
+    for (gid, name, _), xy in zip(EXAMPLES, [(0.40, 0.014), (0.09, 0.035), (-0.34, 0.045)]):
         r = res.loc[gid]
         a.scatter([r.slope_out], [r.chi2r_own], s=24, facecolor="none", edgecolor="k", lw=0.7, zorder=4)
         a.annotate(name, xy=(r.slope_out, r.chi2r_own), xytext=xy, fontsize=7, va="center", ha="left",
@@ -330,25 +344,28 @@ def fmt_chi(x):
 HALO = [pe.withStroke(linewidth=1.6, foreground="white")]      # opaque white outline keeps the numbers off the data
 
 
-def thumbnail_figures(mm, res, nrow=9, ncol=7, big=6.5, mid=5.0, small=4.3):
+def thumbnail_figures(mm, res, zned, nrow=9, ncol=7, big=6.5, mid=5.0, small=4.3):
     """All galaxies on pages of nrow x ncol panels, grouped by shape and ordered by outer slope within a group.
-    Each group starts on a new row with a card that names it. Each panel carries chi^2 per degree of freedom of the fit
-    with the term and, below it, the angular diameter out to the last measured point in arcminutes. Returns one figure per page."""
+    Each group starts on a new row with a card that names it. The horizontal axis is the angular radius, r/D with
+    SPARC's distance D, in arcminutes. Each panel carries chi^2 per degree of freedom of the fit
+    with the term and, below it, the redshift listed by NED (the angular diameter out to the last measured point, in arcminutes,
+    if sparc_ned_redshifts.csv is absent). Returns one figure per page."""
     def panel(ax, g, r):
         a = arrays(g); s = 0.0 if not np.isfinite(r.R_own) else (C_KMS / r.R_own / 1e3) ** 2
-        ax.plot(g.r, vmodel(a, r.ups_bar, 0.0), color="0.5", lw=0.6, ls=(0, (3, 1.5)))
-        ax.plot(g.r, vmodel(a, r.ups_own, s), color=OK["vermilion"], lw=0.9)
-        ax.errorbar(g.r, g.Vobs, yerr=g.eV, fmt="o", ms=0.9, mew=0, color="0.1", elinewidth=0.3, capsize=0, zorder=5)
+        x = arcmin(g.r.values, r.D)
+        ax.plot(x, vmodel(a, r.ups_bar, 0.0), color="0.5", lw=0.6, ls=(0, (3, 1.5)))
+        ax.plot(x, vmodel(a, r.ups_own, s), color=OK["vermilion"], lw=0.9)
+        ax.errorbar(x, g.Vobs, yerr=g.eV, fmt="o", ms=0.9, mew=0, color="0.1", elinewidth=0.3, capsize=0, zorder=5)
         top = max((g.Vobs + g.eV).max(), vmodel(a, r.ups_own, s).max(), vmodel(a, r.ups_bar, 0.0).max())
-        ax.set_ylim(0, 1.08 * top); ax.set_xlim(0, g.r.max() * 1.06)
+        ax.set_ylim(0, 1.08 * top); ax.set_xlim(0, x.max() * 1.06)
         ax.xaxis.set_major_locator(MaxNLocator(2, steps=[1, 2, 5, 10])); ax.yaxis.set_major_locator(MaxNLocator(2, steps=[1, 2, 5, 10]))
         ax.tick_params(labelsize=small, length=1.5, pad=1, width=0.4)
         for sp in ax.spines.values():
             sp.set_linewidth(0.4)
         ax.text(0.0, 1.05, pretty(r.name), transform=ax.transAxes, fontsize=mid, fontweight="bold", va="bottom")
-        diam = 2 * np.degrees(g.r.max() / (r.D * 1e3)) * 60          # arcmin, out to the last measured point
+        low = fmt_z(zned[r.name]) if r.name in zned.index else (f"{2 * x.max():.1f}" if 2 * x.max() < 9.95 else f"{2 * x.max():.0f}") + "\u2032"
         ax.text(0.97, 0.19, fmt_chi(r.chi2r_own), transform=ax.transAxes, fontsize=mid, va="bottom", ha="right", color="0.25", path_effects=HALO, zorder=6)
-        ax.text(0.97, 0.04, (f"{diam:.1f}" if diam < 9.95 else f"{diam:.0f}") + "\u2032", transform=ax.transAxes, fontsize=mid, va="bottom", ha="right", color=OK["blue"], path_effects=HALO, zorder=6)
+        ax.text(0.97, 0.04, low, transform=ax.transAxes, fontsize=mid, va="bottom", ha="right", color=OK["blue"], path_effects=HALO, zorder=6)
 
     def card(ax, name, rule, sub):
         ax.axis("off")
@@ -373,7 +390,7 @@ def thumbnail_figures(mm, res, nrow=9, ncol=7, big=6.5, mid=5.0, small=4.3):
                 card(ax, *c[1:])
             else:
                 panel(ax, mm[mm.ID == c[1]], res.loc[c[1]])
-        fig.text(0.5325, 0.037, "radius (kpc)", fontsize=big, ha="center")
+        fig.text(0.5325, 0.037, "angular radius (arcmin)", fontsize=big, ha="center")
         fig.text(0.012, 0.527, r"rotation velocity (km s$^{-1}$)", fontsize=big, rotation=90, va="center")
         h = [plt.Line2D([], [], marker="o", ms=1.6, mew=0, color="0.1", lw=0.4), plt.Line2D([], [], color=OK["vermilion"], lw=1.1),
              plt.Line2D([], [], color="0.5", lw=0.8, ls=(0, (3, 1.5)))]
@@ -400,8 +417,9 @@ if __name__ == "__main__":
                 f"median chi2/dof {res2.chi2r_own.median():.2f} (SPARC distances {res.chi2r_own.median():.2f}); "
                 f"median own R {res2.R_own.median():.1f} Mpc (SPARC distances {res.R_own.median():.1f})")
     open(os.path.join(HERE, "sparc_rotation_stats.txt"), "w").write(txt + "\n"); print(txt)
-    save(examples_figure(mm, res), os.path.join(HERE, "rotation_examples"))
+    zned = read_redshifts(os.path.join(HERE, "sparc_ned_redshifts.csv"))
+    save(examples_figure(mm, res, zned), os.path.join(HERE, "rotation_examples"))
     save(summary_figure(mm, res), os.path.join(HERE, "rotation_summary"))
     with matplotlib.rc_context({"savefig.bbox": "standard"}):          # every page keeps its exact size
-        for k, fig in enumerate(thumbnail_figures(mm, res), 1):
+        for k, fig in enumerate(thumbnail_figures(mm, res, zned), 1):
             save(fig, os.path.join(HERE, f"rotation_thumbnails_{k}"))

@@ -9,7 +9,7 @@ signed term: anti-de Sitter sign 165, de Sitter sign 10; with chi2 lowered by mo
 fitted mass-to-light ratio (with the term): 16% 0.61, median 1.30, 84% 3.39, largest 15.3; below 0.2: 3, above 0.8: 125, above 2: 56, above 5: 12
 own R [Mpc]: fits with no term 10 (counted as infinite); 16% 27.0, median 46.2, 84% 84.2; c/R at the median 6.5 km/s/kpc
   UGC 12732 (rising): 16 points, ratio 3.39, R 56.9 Mpc, chi2/dof 0.75 (gas and stars alone 23.04); outer slope 0.35
-  ESO 563-G021 (flat): 30 points, ratio 1.14, R 50.8 Mpc, chi2/dof 16.42 (gas and stars alone 37.11); outer slope -0.01
+  NGC 4183 (flat): 23 points, ratio 1.77, R 72.9 Mpc, chi2/dof 0.23 (gas and stars alone 4.81); outer slope 0.02
   UGC 12506 (falling): 31 points, ratio 2.01, R 101.9 Mpc, chi2/dof 1.22 (gas and stars alone 3.00); outer slope -0.15
 footnote, ratio limited to 0.2-0.8: median chi2/dof 8.44 with the term (31 below 1.5), 54.90 without; median R 34.5 Mpc; anti-de Sitter sign 171, de Sitter sign 4; ratio at the upper limit 125
 no-fit quantities (ratio 0.5): 3177 of 3391 points with Vobs^2 > Vbar^2; 167 galaxies with 5 or more

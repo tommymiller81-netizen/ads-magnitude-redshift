@@ -28,6 +28,7 @@ python desi_bright_selection.py        # writes desi_dr1_main_bright_sample.csv.
 python make_density_map.py             # writes density_map_cfa_sdss_desi and apparent_density_map_cfa_sdss_desi (.png/.pdf); prints the table
 python make_cutoff_figures.py          # writes cutoff_number_redshift and volume_area_circumference (.png/.pdf)
 python make_supernova_figure.py        # writes supernova_magnitude_redshift (.png/.pdf) and supernova_stats.txt; downloads Pantheon+SH0ES.dat
+python fetch_ned_redshifts.py          # optional: refreshes sparc_ned_redshifts.csv from NED (about 3 min)
 python make_rotation_figures.py        # needs the two SPARC files (section 6); writes rotation_examples, rotation_summary, rotation_thumbnails_1 to _3 (.png/.pdf), sparc_rotation_fits.csv, sparc_rotation_stats.txt
 python cutoff_data.py                  # writes cutoff_data (.png/.pdf) and cutoff_data_stats.txt; downloads four VizieR tables (section 7)
 python make_figure.py                  # optional: supplementary figures absolute_magnitude_cfa_sdss_desi and apparent_magnitude_cfa_sdss_desi
@@ -196,7 +197,9 @@ By shape, the medians with the term are 0.40 (rising), 1.92 (intermediate), 5.23
 
 Two further cases are reported in footnotes of the paper. With Υ limited to 0.2–0.8, the median χ² per degree of freedom is 8.44 with the term and 54.9 without it, the median R is 34 Mpc, and 171 galaxies prefer the anti-de Sitter sign. With one R for all galaxies (Υ free), the best R is 89 Mpc and the median χ² per degree of freedom is 6.94.
 
-`rotation_thumbnails_1` to `_3` show every fit, grouped by shape and ordered by outer slope. Each panel carries χ² per degree of freedom of the fit with the term and, below it, the angular diameter of the galaxy out to the last measured point (from SPARC's radius and distance), in arcminutes.
+`rotation_thumbnails_1` to `_3` show every fit, grouped by shape and ordered by outer slope. In these pages and in `rotation_examples` the horizontal axis is the angular radius, r/D with SPARC's distance D, in arcminutes. Each panel carries χ² per degree of freedom of the fit with the term and, below it, the galaxy's redshift.
+
+The redshifts are from the NASA/IPAC Extragalactic Database (NED). `fetch_ned_redshifts.py` asks NED's name-lookup service for each of the 175 galaxies and writes `sparc_ned_redshifts.csv` (NED's preferred name, position, redshift, its uncertainty and reference code); a copy of that table, fetched on 2026-12-01, is in the repository, so the figures can be made without the lookup. The examples are UGC 12732 (rising), NGC 4183 (flat) and UGC 12506 (falling).
 
 If `Pantheon+SH0ES.dat` is present (run `make_supernova_figure.py` first), the script also recomputes the 97 SPARC distances that were derived from redshift with the Hubble law, using the de Sitter relation calibrated on the 36 Cepheid host galaxies of that table (R = 253 Mpc), and refits: the median χ² per degree of freedom moves from 2.25 to 2.29 and the median R from 46 to 52 Mpc.
 
