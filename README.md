@@ -14,7 +14,7 @@ comparison figures in T. Miller, *De Sitter reconsidered: redshift, rotation, an
 | `make_density_map.py` | the paper's figures: the distribution of absolute magnitude at each redshift (de Sitter and Hubble, each relative to its overall median) and, for the appendix, of apparent magnitude; CfA, SDSS and DESI; PDF and PNG. It also prints the paper's table (medians, spans of the running medians, slopes) and the q₀ check | ~1 min |
 | `make_cutoff_figures.py` | the redshift-cutoff figure (predicted dN/dz for a uniform population in the static de Sitter metric, normalized to unit area) and the appendix A figure of volume, surface area and circumference against each radial coordinate; PDF and PNG; no data needed | seconds |
 | `make_supernova_figure.py` | the supernova figure: absolute magnitudes of Pantheon+ Type Ia supernovae under the de Sitter relation, the Hubble relation (q₀ = 1) and flat ΛCDM, each relative to its overall median, on the axes of the redshift figure; PDF and PNG. It prints the numbers quoted in the paper's "Standard candles" subsection | seconds (includes a 0.6 MB download) |
-| `make_rotation_figures.py` | the rotation section: fits of an anti-de Sitter term to the 175 SPARC rotation curves, the paper's rotation table and two figures; PDF and PNG; `sparc_rotation_fits.csv` and `sparc_rotation_stats.txt` | ~1 min |
+| `make_rotation_figures.py` | the rotation section: fits of an anti-de Sitter term to the 175 SPARC rotation curves, the paper's rotation table, two figures and three pages of thumbnails of all fits (appendix D); PDF and PNG; `sparc_rotation_fits.csv` and `sparc_rotation_stats.txt` | ~1 min |
 | `cutoff_data.py` | the cutoff comparison figure: redshift distributions of SDSS quasars and of the radio-selected Parkes, 2-Jy and 3CRR samples against the predicted curve (section 7); PDF and PNG; `cutoff_data_stats.txt` | seconds (includes 8 MB of downloads) |
 | `make_figure.py` | supplementary figures from earlier versions: joint distributions of absolute magnitude (with galaxy and quasar running medians) and of apparent magnitude; PDF and PNG | ~1 min |
 
@@ -28,7 +28,7 @@ python desi_bright_selection.py        # writes desi_dr1_main_bright_sample.csv.
 python make_density_map.py             # writes density_map_cfa_sdss_desi and apparent_density_map_cfa_sdss_desi (.png/.pdf); prints the table
 python make_cutoff_figures.py          # writes cutoff_number_redshift and volume_area_circumference (.png/.pdf)
 python make_supernova_figure.py        # writes supernova_magnitude_redshift (.png/.pdf) and supernova_stats.txt; downloads Pantheon+SH0ES.dat
-python make_rotation_figures.py        # needs the two SPARC files (section 6); writes rotation_examples, rotation_summary (.png/.pdf), sparc_rotation_fits.csv, sparc_rotation_stats.txt
+python make_rotation_figures.py        # needs the two SPARC files (section 6); writes rotation_examples, rotation_summary, rotation_thumbnails_1 to _3 (.png/.pdf), sparc_rotation_fits.csv, sparc_rotation_stats.txt
 python cutoff_data.py                  # writes cutoff_data (.png/.pdf) and cutoff_data_stats.txt; downloads four VizieR tables (section 7)
 python make_figure.py                  # optional: supplementary figures absolute_magnitude_cfa_sdss_desi and apparent_magnitude_cfa_sdss_desi
 ```
@@ -184,18 +184,21 @@ For 0.01 < z < 0.1 the slope of magnitude against log₁₀ z is 5.11 for the st
 
     v² = V_gas|V_gas| + Υ (V_disk|V_disk| + 1.4 V_bul|V_bul|) + (c r / R)²,
 
-with two parameters per galaxy: the stellar mass-to-light ratio Υ at 3.6 µm, limited to 0.2–0.8, and the galaxy's own radius R (λ = −3/R²). The weights are SPARC's velocity errors.
+with two free parameters per galaxy: the stellar mass-to-light ratio Υ at 3.6 µm and the galaxy's own radius R (λ = −3/R²). The weights are SPARC's velocity errors. The shape of a curve is set by its outer slope, d ln v / d ln r over the outer half of the points: rising (above 0.3; 32 galaxies), intermediate (0.1 to 0.3; 52), flat (−0.1 to 0.1; 67), falling (below −0.1; 20); four galaxies have too few points for a slope.
 
 | Fit | Parameters per galaxy | Median χ² per degree of freedom | Galaxies below 1.5 |
 |---|---|---|---|
-| gas and stars only | 1 | 54.9 | 7 |
-| with the term, own R | 2 | 8.44 | 31 |
-| with the term, one R for all (71 Mpc) | 1 | 29.8 | 7 |
-| with a pseudo-isothermal dark halo | 3 | 0.59 | 126 |
+| gas and stars alone | 1 | 11.5 | 25 |
+| with the term, own R | 2 | 2.25 | 70 |
+| with a pseudo-isothermal dark halo | 3 | 0.47 | 134 |
 
-With the term free to take either sign, 171 galaxies prefer the anti-de Sitter sign and 4 the de Sitter sign. The fitted R has median 34 Mpc (16th–84th percentile 22–63 Mpc). The script also prints the R implied at each measured point, the lower bound on a shared R, the fits with distance and inclination free, and the fits with the mass-to-light ratio free.
+By shape, the medians with the term are 0.40 (rising), 1.92 (intermediate), 5.23 (flat) and 7.71 (falling). The fitted mass-to-light ratios have median 1.30 (16th–84th percentile 0.61–3.39); models of stellar populations give about 0.5. With the term free to take either sign, 165 galaxies prefer the anti-de Sitter sign and 10 the de Sitter sign. Ten fits have no term; counting their R as infinite, the fitted R has median 46 Mpc (16th–84th percentile 27–84 Mpc). The script also prints the R implied at each measured point and the fits with distance and inclination free.
 
-If `Pantheon+SH0ES.dat` is present (run `make_supernova_figure.py` first), the script also recomputes the 97 SPARC distances that were derived from redshift with the Hubble law, using the de Sitter relation calibrated on the 36 Cepheid host galaxies of that table (R = 253 Mpc), and refits: the median χ² per degree of freedom stays at 8.44 and the median R becomes 41 Mpc.
+Two further cases are reported in footnotes of the paper. With Υ limited to 0.2–0.8, the median χ² per degree of freedom is 8.44 with the term and 54.9 without it, the median R is 34 Mpc, and 171 galaxies prefer the anti-de Sitter sign. With one R for all galaxies (Υ free), the best R is 89 Mpc and the median χ² per degree of freedom is 6.94.
+
+`rotation_thumbnails_1` to `_3` show every fit, grouped by shape and ordered by outer slope. Each panel carries χ² per degree of freedom of the fit with the term and, below it, the angular diameter of the galaxy out to the last measured point (from SPARC's radius and distance), in arcminutes.
+
+If `Pantheon+SH0ES.dat` is present (run `make_supernova_figure.py` first), the script also recomputes the 97 SPARC distances that were derived from redshift with the Hubble law, using the de Sitter relation calibrated on the 36 Cepheid host galaxies of that table (R = 253 Mpc), and refits: the median χ² per degree of freedom moves from 2.25 to 2.29 and the median R from 46 to 52 Mpc.
 
 ## 7. Redshift cutoff: quasars and strong radio sources
 

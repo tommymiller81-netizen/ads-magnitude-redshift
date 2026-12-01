@@ -1,26 +1,23 @@
-galaxies 175, points 3391; outer slope: rising 32, between 52, flat 87, undefined 4
-mass-to-light ratio limited to 0.2-0.8; chi2/dof: median (number below 1.5)
-  baryons only                           all  54.90 (  7)   rising  21.15 ( 2)   between  68.54 ( 0)   flat  76.13 ( 5)
-  own R                                  all   8.44 ( 31)   rising   1.61 (14)   between   7.78 ( 5)   flat  15.02 (10)
-  shared R                               all  29.82 (  7)   rising  13.56 ( 2)   between  30.22 ( 1)   flat  42.38 ( 4)
-  halo                                   all   0.59 (126)   rising   0.22 (27)   between   0.47 (43)   flat   1.10 (53)
-  own R, ratio free                      all   2.25 ( 70)   rising   0.40 (26)   between   1.92 (19)   flat   5.78 (22)
-  own R, distance and inclination free   all   4.45 ( 45)   rising   1.26 (20)   between   3.93 (11)   flat   7.13 (12)
-term lowers chi2: own R 171; shared R 165, raises it for 10
-ratio at the limits (own R): upper 125, lower 3; ratio-free fits above 0.8: 125
-signed term: anti-de Sitter sign 171, de Sitter sign 4; with chi2 lowered by more than 9: 163 and 0
-own R [Mpc], no term counted as infinite: 16% 22.1, median 34.5, 84% 62.8; c/R at the median 8.7 km/s/kpc
-  ratio free: median 46.2
-  NGC 3109: ratio 0.80, R 25.3 Mpc, chi2/dof 6.73 (baryons only 141.0; ratio free 3.88, R 29.4, chi2/dof 0.92); outer slope 0.46
-  NGC 6503: ratio 0.80, R 45.5 Mpc, chi2/dof 128.95 (baryons only 1122.3; ratio free 1.24, R 51.9, chi2/dof 78.38); outer slope -0.02
-lower bound on a shared R [Mpc], c r/(Vobs + 2 sigma): UGC09133 137 (D = 57.1 +- 11.4 Mpc), UGC00128 118 (D = 64.5 +- 9.7 Mpc), NGC0289 117 (D = 20.8 +- 5.2 Mpc), NGC5055 90 (D = 9.9 +- 0.3 Mpc)
-  galaxies whose own R is below 137 Mpc: 167; below 90 Mpc (NGC 5055): 162
-shared R: 70.5 Mpc
+galaxies 175, points 3391; outer slope: rising 32, intermediate 52, flat 67, falling 20, undefined 4
+mass-to-light ratio free; chi2/dof: median (number below 1.5)
+  gas and stars alone                    all  11.46 ( 25)   rising   3.75 ( 9)   intermediate   7.87 ( 5)   flat  21.03 ( 9)   falling  29.00 ( 1)
+  with the term, own R                   all   2.25 ( 70)   rising   0.40 (26)   intermediate   1.92 (19)   flat   5.23 (19)   falling   7.71 ( 3)
+  halo                                   all   0.47 (134)   rising   0.17 (31)   intermediate   0.36 (44)   flat   0.96 (46)   falling   1.51 (10)
+  own R, distance and inclination free   all   2.09 ( 71)   rising   0.38 (26)   intermediate   1.87 (20)   flat   5.18 (19)   falling   5.46 ( 3)
+term lowers chi2 in 165 galaxies
+signed term: anti-de Sitter sign 165, de Sitter sign 10; with chi2 lowered by more than 9: 148 and 2
+fitted mass-to-light ratio (with the term): 16% 0.61, median 1.30, 84% 3.39, largest 15.3; below 0.2: 3, above 0.8: 125, above 2: 56, above 5: 12
+own R [Mpc]: fits with no term 10 (counted as infinite); 16% 27.0, median 46.2, 84% 84.2; c/R at the median 6.5 km/s/kpc
+  UGC 12732 (rising): 16 points, ratio 3.39, R 56.9 Mpc, chi2/dof 0.75 (gas and stars alone 23.04); outer slope 0.35
+  ESO 563-G021 (flat): 30 points, ratio 1.14, R 50.8 Mpc, chi2/dof 16.42 (gas and stars alone 37.11); outer slope -0.01
+  UGC 12506 (falling): 31 points, ratio 2.01, R 101.9 Mpc, chi2/dof 1.22 (gas and stars alone 3.00); outer slope -0.15
+footnote, ratio limited to 0.2-0.8: median chi2/dof 8.44 with the term (31 below 1.5), 54.90 without; median R 34.5 Mpc; anti-de Sitter sign 171, de Sitter sign 4; ratio at the upper limit 125
 no-fit quantities (ratio 0.5): 3177 of 3391 points with Vobs^2 > Vbar^2; 167 galaxies with 5 or more
   R implied, outer third / inner third: median 2.85 (151 of 155 above 1)
   slope of log R implied on log r: median 0.54, 16-84% 0.30 to 0.80 (model: 0)
   slope of log extra acceleration on log r: median -0.07, 16-84% -0.61 to 0.39 (model: +1)
   extra acceleration over points [1e-11 m/s^2]: 16% 1.5, median 3.4, 84% 8.3
-distance and inclination free: moved by more than 2 sigma: distance 80, inclination 54; quoted distance errors: median 14%
-for comparison: c/H0 = 3997 Mpc (H0 = 75); c r/R at r = 20 kpc: 1.5 km/s for R = c/H0, 174 km/s for R = 34 Mpc
-de Sitter distances for the 97 Hubble-flow galaxies (R = 253 Mpc from 36 Cepheid hosts): median chi2/dof 8.44 (SPARC distances 8.44); median own R 41.1 Mpc (SPARC distances 34.5)
+distance and inclination free: moved by more than 2 sigma: distance 37, inclination 21; quoted distance errors: median 14%
+for comparison: c/H0 = 3997 Mpc (H0 = 75); c r/R at r = 20 kpc: 1.5 km/s for R = c/H0, 130 km/s for R = 46 Mpc
+footnote, one R for all galaxies (ratio free): R = 88.6 Mpc; median chi2/dof 6.94 (31 below 1.5); chi2 above that of gas and stars alone in 14 galaxies
+de Sitter distances for the 97 Hubble-flow galaxies (R = 253 Mpc from 36 Cepheid hosts): median chi2/dof 2.29 (SPARC distances 2.25); median own R 51.6 Mpc (SPARC distances 46.2)
