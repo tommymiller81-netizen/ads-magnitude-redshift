@@ -15,11 +15,12 @@ service of the Centre de Donnees astronomiques de Strasbourg (CDS).
      position angle is missing, or differs by more than 20 deg from that of clearly elongated light on the plate,
      it is measured from the red plate of the Second Digitized Sky Survey (DSS2), by
      second moments of the light joined to the center; galaxies that come out round are left north up.
-  2. Picture. DSS2 color. Where the galaxy hardly shows on the plates (median signal in its core below VIS_MIN
-     times the sky noise) the picture is taken from a deeper survey: the DESI Legacy Imaging Surveys DR10 south of
-     declination +32 deg, where they have three bands, and otherwise Pan-STARRS1.
-  3. Brightness. The sky level is set to black and a power-law stretch is applied (exponent 0.6 for the plates,
-     0.75 for the digital surveys, raised toward 1 if more than 3% of the frame would saturate).
+  2. Picture. The first of these surveys that covers the whole frame: the Sloan Digital Sky Survey (SDSS, DR9 color),
+     Pan-STARRS1 (north of declination -30 deg), SkyMapper DR4 (the far south). galaxy_image_notes.csv can name another
+     survey for a galaxy whose picture has a defect, and records defects that remain; these are marked in the figure.
+     The photographic Digitized Sky Survey is not reproduced: its pictures are licensed for non-commercial use only.
+  3. Brightness. The sky level is set to black and a power-law stretch is applied (exponent 0.6 to 0.75, raised toward
+     1 if more than 3% of the frame would saturate), separately for each picture.
 
 Downloads are kept in galaxy_image_cache/ so that a second run does not repeat them.
 """
@@ -35,13 +36,11 @@ import make_rotation_figures as mrf
 
 HIPS2FITS = "https://alasky.cds.unistra.fr/hips-image-services/hips2fits"
 VIZIER = "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv"
-DSS_RED, DSS_COLOR = "CDS/P/DSS2/red", "CDS/P/DSS2/color"
-LEGACY, PS1 = "CDS/P/DESI-Legacy-Surveys/DR10/color", "CDS/P/PanSTARRS/DR1/color-z-zg-g"
+DSS_RED = "CDS/P/DSS2/red"                # used only to measure the orientation; no plate is reproduced
 CACHE = os.path.join(HERE, "galaxy_image_cache")
 ASPECT, TILE = 1.5, (432, 288)          # frame width / height; tile size in pixels
 WIDE = (800, 600)                       # size of the downloaded frame, cropped afterwards
 SCALE = WIDE[0] / 400                   # lengths in pixels below are given for a frame 400 pixels wide
-VIS_MIN = 16.0                          # below this the plates hardly show the galaxy
 NCOL = 14                               # tiles per row of the sheet
 
 
@@ -118,6 +117,18 @@ def covered(path):
     return (a.min(axis=2) > 0.98).mean() < 0.02 and (a.max(axis=2) < 0.01).mean() < 0.5
 
 
+def complete(path):
+    a = load(path)                                                           # SDSS: no pixel without data (pure black) in the frame
+    return (a.max(axis=2) == 0).mean() < 0.01 and (a.min(axis=2) > 0.98).mean() < 0.01
+
+
+# Surveys in order of preference: name -> (cache tag, HiPS, exponent of the stretch, declinations served, test of coverage).
+# All three release their pictures for reuse with credit; the photographic Digitized Sky Survey does not (non-commercial only).
+SURVEYS = {"SDSS": ("sdss", "CDS/P/SDSS9/color", 0.6, lambda dec: True, complete),
+           "Pan-STARRS1": ("ps1", "CDS/P/PanSTARRS/DR1/color-z-zg-g", 0.75, lambda dec: dec > -30, covered),
+           "SkyMapper": ("skymapper", "CDS/P/SkyMapper/DR4/color", 0.7, lambda dec: dec < 16, covered)}
+
+
 def extent(a, ap, bp, thr=3.0):
     """signal in the core in units of the sky noise, and the visible half-width and half-height [pixels] of the
     galaxy at the center of a frame in which its catalog semi-axes are ap and bp pixels"""
@@ -138,7 +149,8 @@ def extent(a, ap, bp, thr=3.0):
 
 
 def brighten(a, gamma):
-    lum = a.max(axis=2); p = np.percentile(lum, 30); a = np.clip((a - p) / max(1 - p, 1e-6), 0, 1)
+    sky = np.percentile(a.reshape(-1, 3), 30, axis=0)                        # sky level of each color, so that the sky comes out neutral
+    a = np.clip((a - sky) / max(1 - sky.max(), 1e-6), 0, 1)
     for g in np.arange(gamma, 1.0001, 0.1):                                  # milder stretch if the frame would saturate
         b = a ** g
         if (b.max(axis=2) > 0.97).mean() <= 0.03:
@@ -159,6 +171,9 @@ if __name__ == "__main__":
     mm = mrf.read_mass_models(os.path.join(HERE, "MassModels_Lelli2016c.mrt"))
     gal = mrf.read_galaxy_table(os.path.join(HERE, "SPARC_Lelli2016c.mrt"))
     ned = pd.read_csv(os.path.join(HERE, "sparc_ned_redshifts.csv")).set_index("ID")
+    nfile = os.path.join(HERE, "galaxy_image_notes.csv")   # per galaxy: a survey to use instead of the first that covers it; a flaw to mark
+    NOTES = pd.read_csv(nfile, index_col=0).to_dict("index") if os.path.exists(nfile) else {}
+    stem = "galaxy_images"
     ids = list(gal.index); rows = []; sheet = Image.new("RGB", (NCOL * TILE[0], int(np.ceil(len(ids) / NCOL)) * TILE[1]))
     for k, gid in enumerate(ids):
         ra, dec = ned.ra_deg[gid], ned.dec_deg[gid]
@@ -178,19 +193,26 @@ if __name__ == "__main__":
         a_gen = max(a, a_img) if np.isfinite(a_img) and a_img < 2.2 * a else a
         fov = 3.2 * a_gen; ap = a_gen / (fov / WIDE[0]); bp = ap * q                   # frame width [arcmin]; semi-axes [pixels]
         wide = lambda tag, hips: cutout(f"{gid}_{tag}.bin", hips, ra, dec, fov, WIDE, rot=90 - pa)
-        path, source, gamma = wide("dss", DSS_COLOR), "DSS2", 0.6
-        vis, hx, hy = extent(load(path), ap, bp)
-        if vis < VIS_MIN:
-            for tag, hips, name, where in (("legacy", LEGACY, "Legacy Surveys DR10", dec <= 32), ("ps1", PS1, "Pan-STARRS1", dec > -30)):
-                if where and covered(wide(tag, hips)):
-                    path, source, gamma = wide(tag, hips), name, 0.75
-                    _, hx, hy = extent(load(path), ap, bp); break
-        im, w_px = crop(brighten(load(path), gamma), hx, hy)
+        def take(name):                                    # the picture from one survey, or None if the survey does not cover the galaxy
+            tag, hips, gamma, where, full = SURVEYS[name]
+            if not where(dec):
+                return None
+            path = wide(tag, hips)
+            return (path, name, gamma) if full(path) else None
+        order = ([NOTES[gid]["use"]] if gid in NOTES and isinstance(NOTES[gid]["use"], str) else []) + list(SURVEYS)
+        got = next((g for g in (take(n) for n in order) if g), None)
+        if got is None:                                    # no picture: a gray tile; the figure writes "no image" on it
+            im, w_px, source, vis = Image.new("RGB", TILE, (214, 214, 214)), 2 * 1.08 * max(ap, ASPECT * bp), "none", np.nan
+        else:
+            path, source, gamma = got
+            vis, hx, hy = extent(load(path), ap, bp)
+            im, w_px = crop(brighten(load(path), gamma), hx, hy)
+        flaw = NOTES[gid]["flaw"] if gid in NOTES and isinstance(NOTES[gid]["flaw"], str) else ""
         sheet.paste(im, ((k % NCOL) * TILE[0], (k // NCOL) * TILE[1]))
         rows.append(dict(ID=gid, column=k % NCOL, row=k // NCOL, source=source, width_arcmin=round(w_px * fov / WIDE[0], 3),
-                         position_angle=round(pa, 1), angle_from=origin, visibility=round(vis, 1),
+                         position_angle=round(pa, 1), angle_from=origin, visibility=round(vis, 1), flaw=flaw,
                          logD25=logd, logR25=logr, PA_HyperLEDA=pa_cat))
         print(f"{k + 1:3d} {gid:12s} {source}", flush=True)
-    sheet.save(os.path.join(HERE, "galaxy_images.jpg"), quality=90, subsampling=0)
-    out = pd.DataFrame(rows).set_index("ID"); out.to_csv(os.path.join(HERE, "galaxy_images.csv"))
+    sheet.save(os.path.join(HERE, stem + ".jpg"), quality=90, subsampling=0)
+    out = pd.DataFrame(rows).set_index("ID"); out.to_csv(os.path.join(HERE, stem + ".csv"))
     print(out.source.value_counts().to_string()); print(out.angle_from.value_counts().to_string())

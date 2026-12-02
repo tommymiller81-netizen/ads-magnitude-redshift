@@ -32,6 +32,7 @@ Usage:  python make_rotation_figures.py
 Requires: numpy, pandas, scipy, matplotlib (house style from make_figure.py).
 """
 import os, re, sys
+import glob
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, pandas as pd
 import matplotlib
@@ -398,78 +399,103 @@ def fmt_chi(x):
     return f"{x:.2f}" if x < 0.095 else (f"{x:.1f}" if x < 9.95 else f"{x:.0f}")
 
 
-LAMBDA_DASH = (0, (5, 1.5, 1, 1.5))                             # the lambda term, as in the examples figure
 HALO = [pe.withStroke(linewidth=1.6, foreground="white")]      # opaque white outline keeps the numbers off the data
 
 
+SURVEY_NAMES = {"SDSS": "Sloan Digital\nSky Survey", "Pan-STARRS1": "Pan-STARRS1", "SkyMapper": "SkyMapper", "none": "No picture"}
+
+
 def load_pictures(here=HERE):
-    """Pictures of the galaxies, written by fetch_galaxy_images.py: {ID: array}. Empty if the sheet is absent."""
+    """Pictures of the galaxies, written by fetch_galaxy_images.py: ({ID: array}, table). Empty if the sheet is absent."""
     sheet, table = os.path.join(here, "galaxy_images.jpg"), os.path.join(here, "galaxy_images.csv")
     if not (os.path.exists(sheet) and os.path.exists(table)):
-        return {}
+        return {}, pd.DataFrame()
     from PIL import Image
     im = np.asarray(Image.open(sheet).convert("RGB")); t = pd.read_csv(table, index_col=0)
     w, h = im.shape[1] // (t.column.max() + 1), im.shape[0] // (t.row.max() + 1)
-    return {gid: im[r.row * h:(r.row + 1) * h, r.column * w:(r.column + 1) * w] for gid, r in t.iterrows()}
+    return {gid: im[r.row * h:(r.row + 1) * h, r.column * w:(r.column + 1) * w] for gid, r in t.iterrows()}, t
 
 
-def thumbnail_figures(mm, res, zned, nrow=7, ncol=7, big=6.5, mid=5.0, small=4.3, order="shape", pictures=None):
-    """All galaxies on pages of nrow x ncol panels: order="shape" groups them by shape and orders them by outer slope
-    within a group; order="z" or "slope" gives one sequence without groups.
-    Each group starts on a new row with a card that names it. Above each curve is a picture of the galaxy with its
-    major axis horizontal (fetch_galaxy_images.py), above the picture its name, and in its corner the redshift listed by NED (the
-    angular diameter out to the last measured point, in arcminutes, if sparc_ned_redshifts.csv is absent). The horizontal
-    axis of the curve is the angular radius, r/D with SPARC's distance D, in arcminutes. The straight line is the term alone.
-    Returns one figure per page."""
-    pictures = load_pictures() if pictures is None else pictures
+def scale_bar(width_arcmin, most=0.30):
+    """Length [arcsec] and label of the longest round bar that takes at most `most` of a picture width_arcmin wide."""
+    L = max(v for v in (0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300, 600) if v <= max(most * 60 * width_arcmin, 0.5))
+    return L, (f"{L:g}\u2033" if L < 60 else f"{L / 60:g}\u2032")
+
+
+def thumbnail_figures(mm, res, zned, nrow=5, ncol=5, label=9.0, big=7.0, small=6.0, order="z", pictures=None):
+    """All galaxies on pages of nrow x ncol panels. Above each curve is a picture of the galaxy with its major axis
+    horizontal (fetch_galaxy_images.py), with a scale bar in arcseconds or arcminutes; above the picture are the name of the galaxy and the redshift
+    listed by NED. A dagger after the name marks a picture with a survey artifact. The curve panel shows the measured
+    speeds and the fit with the term; its horizontal axis is the angular radius, r/D with SPARC's distance D, in arcminutes.
+    order="z" (the paper) gives one sequence in order of redshift and "slope" one in order of outer slope; "survey" groups
+    the galaxies by the survey of the picture, each group starting on a new row with a card that names the survey, in
+    order of redshift within a group; "shape" groups them by the shape of the curve. No type is smaller than 6 points. Returns one figure per page."""
+    pics, ptab = load_pictures() if pictures is None else pictures
 
     def panel(ax, g, r):
         a = arrays(g); s = 0.0 if not np.isfinite(r.R_own) else (C_KMS / r.R_own / 1e3) ** 2
         x = arcmin(g.r.values, r.D)
-        if s > 0:                                         # the term alone, v = c r / R: a straight line through the origin
-            rr = np.array([0.0, g.r.max() * 1.06]); ax.plot(arcmin(rr, r.D), np.sqrt(s) * rr, color=OK["blue"], lw=0.6, ls=LAMBDA_DASH)
-        ax.plot(x, vmodel(a, r.ups_bar, 0.0), color="0.5", lw=0.6, ls=(0, (3, 1.5)))
-        ax.plot(x, vmodel(a, r.ups_own, s), color=OK["vermilion"], lw=0.9)
-        ax.errorbar(x, g.Vobs, yerr=g.eV, fmt="o", ms=0.9, mew=0, color="0.1", elinewidth=0.3, capsize=0, zorder=5)
-        top = max((g.Vobs + g.eV).max(), vmodel(a, r.ups_own, s).max(), vmodel(a, r.ups_bar, 0.0).max())
+        ax.plot(x, vmodel(a, r.ups_own, s), color=OK["vermilion"], lw=1.0)
+        ax.errorbar(x, g.Vobs, yerr=g.eV, fmt="o", ms=1.3, mew=0, color="0.1", elinewidth=0.4, capsize=0, zorder=5)
+        top = max((g.Vobs + g.eV).max(), vmodel(a, r.ups_own, s).max())
         ax.set_ylim(0, 1.08 * top); ax.set_xlim(0, x.max() * 1.06)
-        ax.xaxis.set_major_locator(MaxNLocator(2, steps=[1, 2, 5, 10])); ax.yaxis.set_major_locator(MaxNLocator(2, steps=[1, 2, 5, 10]))
-        ax.tick_params(labelsize=small, length=1.5, pad=1, width=0.4)
+        ax.xaxis.set_major_locator(MaxNLocator(3, steps=[1, 2, 5, 10])); ax.yaxis.set_major_locator(MaxNLocator(2, steps=[1, 2, 5, 10]))
+        ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))                   # 0, 0.5, 1: no "0.0" beside the zero of the other axis
+        ax.tick_params(labelsize=small, length=2, pad=1.5, width=0.5)
         for sp in ax.spines.values():
-            sp.set_linewidth(0.4)
-        return fmt_z(zned[r.name]) if r.name in zned.index else (f"{2 * x.max():.1f}" if 2 * x.max() < 9.95 else f"{2 * x.max():.0f}") + "\u2032"
+            sp.set_linewidth(0.5)
 
-    def picture(ax, gid, low):
-        ax.imshow(pictures[gid], interpolation="none", aspect="auto"); ax.set_xticks([]); ax.set_yticks([])     # the PDF keeps the pixels of the picture
+    def picture(ax, gid):
+        ax.set_xticks([]); ax.set_yticks([])
         for sp in ax.spines.values():
             sp.set_visible(False)
-        ax.text(0.97, 0.06, low, transform=ax.transAxes, fontsize=small, color="white", va="bottom", ha="right",
-                path_effects=[pe.withStroke(linewidth=1.3, foreground="0.05")])                # the redshift, in the corner of the picture
+        if ptab.source[gid] == "none":
+            ax.set_facecolor("0.84"); ax.text(0.5, 0.5, "no image", transform=ax.transAxes, fontsize=small, color="0.3", ha="center", va="center")
+            return
+        ax.imshow(pics[gid], interpolation="none", aspect="auto"); ax.set_xticks([]); ax.set_yticks([])    # the PDF keeps the pixels of the picture
+        L, label = scale_bar(ptab.width_arcmin[gid]); f = L / (60 * ptab.width_arcmin[gid])              # bar length as a fraction of the width
+        edge = [pe.withStroke(linewidth=1.6, foreground="0.05")]
+        ax.plot([0.05, 0.05 + f], [0.09, 0.09], transform=ax.transAxes, color="white", lw=1.1, solid_capstyle="butt", path_effects=edge)
+        ax.text(0.05, 0.15, label, transform=ax.transAxes, fontsize=small, color="white", va="bottom", ha="left", path_effects=edge)
 
-    def card(ax, name, rule, sub):
+    def card(ax, name, rule, n):
         ax.axis("off")
-        ax.text(0.0, 0.95, name, transform=ax.transAxes, fontsize=big, fontweight="bold", va="top")
-        ax.text(0.0, 0.66, f"{rule}\n{len(sub)} galaxies\nmedian $\\chi^2$/dof {fmt_chi(sub.chi2r_own.median())}", transform=ax.transAxes,
-                fontsize=mid, va="top", linespacing=1.5, color="0.2")
+        ax.text(0.0, 1.0, name, transform=ax.transAxes, fontsize=big, fontweight="bold", va="top", linespacing=1.25)
+        ax.text(0.0, 1.0 - 0.17 * (1 + name.count("\n")) - 0.08, f"{n} galaxies\n{rule}", transform=ax.transAxes, fontsize=small, va="top",
+                linespacing=1.4, color="0.2")
+
+    def low(gid):                                         # redshift from NED; without it, the angular diameter of the curve
+        if gid in zned.index:
+            return fmt_z(zned[gid])
+        d = 2 * arcmin(mm[mm.ID == gid].r.values, res.loc[gid].D).max()
+        return (f"{d:.1f}" if d < 9.95 else f"{d:.0f}") + "\u2032"
+
+    def block(name, rule, ids_):                          # a group: its card, its galaxies, blanks to the end of the row
+        b = [("card", name, rule, len(ids_))] + [("gal", gid) for gid in ids_]
+        return b + [None] * (-len(b) % ncol)
 
     cells = []
-    if order == "shape":                                  # groups by shape, each starting on a new row with a card
+    if order == "survey" and len(ptab):                   # groups by the survey of the picture, in order of redshift within a group
+        for src in [k for k in SURVEY_NAMES if (ptab.source == k).any()]:
+            sub = [gid for gid in ptab.index[ptab.source == src] if gid in res.index]
+            sub = list(zned.reindex(sub).sort_values(na_position="last", kind="stable").index)
+            cells += block(SURVEY_NAMES[src], "in order of redshift", sub)
+    elif order == "shape":                                # groups by shape, in order of outer slope within a group
         for name, rule, f in SHAPES + [("no slope", "too few points", lambda x: x.isna())]:
             sub = res[f(res.slope_out)]
             sub = sub.sort_values("slope_out", ascending=False, kind="stable") if sub.slope_out.notna().any() else sub.sort_index()
-            block = [("card", name.capitalize(), rule, sub)] + [("gal", gid) for gid in sub.index]
-            cells += block + [None] * (-len(block) % ncol)
+            cells += block(name.capitalize(), rule, list(sub.index))
     else:                                                 # one sequence without groups: "z" (redshift, rising) or "slope" (outer slope, falling)
-        key = zned.reindex(res.index) if order == "z" else res.slope_out
-        cells = [("gal", gid) for gid in key.sort_values(ascending=(order == "z"), na_position="last", kind="stable").index]
+        key = zned.reindex(res.index) if order != "slope" else res.slope_out
+        cells = [("gal", gid) for gid in key.sort_values(ascending=(order != "slope"), na_position="last", kind="stable").index]
     per = nrow * ncol; pages = [cells[i:i + per] for i in range(0, len(cells), per)]; figs = []
-    W, FULL, BOT, TOP = 5.9, 7.9, 0.577, 0.16                         # page width and full height, bottom and top margins [in]
-    LEFT, RIGHT, WS = 0.07 * W, 0.005 * W, 0.50                       # side margins [in]; gap between columns in panel widths
-    pw = (W - LEFT - RIGHT) / (ncol + (ncol - 1) * WS)                # panel width [in]
-    NAME, GAP, TICK, ROW = 0.075, 0.04, 0.115, 0.075                  # name line, picture-to-curve gap, tick labels, gap between rows [in]
-    ih = pw / 1.5 if pictures else 0.0                                # picture height [in]: 3:2 frames
+    W, FULL, BOT, TOP = 5.9, 7.9, 0.60, 0.17                          # page width and full height, bottom and top margins [in]
+    LEFT, RIGHT, COL = 0.47, 0.03, 0.2025                             # side margins and gap between columns [in]
+    pw = (W - LEFT - RIGHT - (ncol - 1) * COL) / ncol                 # panel width [in]
+    NAME, GAP, TICK, ROW = 0.10, 0.035, 0.13, 0.11                    # name line, picture-to-curve gap, tick labels, gap between rows [in]
+    ih = pw / 1.5 if pics else 0.0                                    # picture height [in]: 3:2 frames
     pitch = (FULL - BOT - TOP + ROW) / nrow                           # row pitch [in], the same on every page
-    ph = pitch - NAME - ih - (GAP if pictures else 0.0) - TICK - ROW  # height of the curve panel [in]
+    ph = pitch - NAME - ih - (GAP if pics else 0.0) - TICK - ROW      # height of the curve panel [in]
     for page in pages:
         nr = int(np.ceil(len(page) / ncol))
         H = BOT + TOP + nr * pitch - ROW                              # a short last page is only as tall as its rows
@@ -477,27 +503,25 @@ def thumbnail_figures(mm, res, zned, nrow=7, ncol=7, big=6.5, mid=5.0, small=4.3
         for k, c in enumerate(page):
             if c is None:
                 continue
-            i, j = divmod(k, ncol); x0 = LEFT + j * pw * (1 + WS); ytop = H - TOP - i * pitch - NAME      # top of the picture [in]
-            ax = fig.add_axes([x0 / W, (ytop - ih - (GAP if pictures else 0.0) - ph) / H, pw / W, ph / H])
+            i, j = divmod(k, ncol); x0 = LEFT + j * (pw + COL); ytop = H - TOP - i * pitch - NAME          # top of the picture [in]
             if c[0] == "card":
-                card(ax, *c[1:]); continue
-            low = panel(ax, mm[mm.ID == c[1]], res.loc[c[1]])
-            if c[1] in pictures:
-                axi = fig.add_axes([x0 / W, (ytop - ih) / H, pw / W, ih / H]); picture(axi, c[1], low)
-            else:                                                     # without pictures the redshift goes at the right of the name line
-                fig.text((x0 + pw) / W, (ytop + 0.018) / H, low, fontsize=small, color="0.1", va="bottom", ha="right")
-            fig.text(x0 / W, (ytop + 0.018) / H, pretty(c[1]), fontsize=small, color="0.35", va="bottom")
+                card(fig.add_axes([x0 / W, (ytop - ih - GAP - ph) / H, pw / W, (ih + GAP + ph) / H]), *c[1:]); continue
+            gid = c[1]
+            panel(fig.add_axes([x0 / W, (ytop - ih - (GAP if pics else 0.0) - ph) / H, pw / W, ph / H]), mm[mm.ID == gid], res.loc[gid])
+            flaw = gid in pics and isinstance(ptab.flaw[gid], str) and ptab.flaw[gid] != ""
+            if gid in pics:
+                picture(fig.add_axes([x0 / W, (ytop - ih) / H, pw / W, ih / H]), gid)
+            fig.text(x0 / W, (ytop + 0.022) / H, pretty(gid) + ("\u2020" if flaw else ""), fontsize=small, color="0.3", va="bottom")
+            fig.text((x0 + pw) / W, (ytop + 0.022) / H, low(gid), fontsize=small, color=OK["blue"], va="bottom", ha="right")
         xc = (LEFT + (W - RIGHT)) / 2 / W
-        fig.text(xc, 0.292 / H, "angular radius (arcmin)", fontsize=big, ha="center")
-        fig.text(0.012, (BOT + (H - BOT - TOP) / 2) / H, r"rotation velocity (km s$^{-1}$)", fontsize=big, rotation=90, va="center")
-        h = [plt.Line2D([], [], marker="o", ms=1.6, mew=0, color="0.1", lw=0.4), plt.Line2D([], [], color=OK["vermilion"], lw=1.1),
-             plt.Line2D([], [], color="0.5", lw=0.8, ls=(0, (3, 1.5))), plt.Line2D([], [], color=OK["blue"], lw=0.8, ls=LAMBDA_DASH)]
-        leg = fig.legend(h, ["observed", r"fit with $\lambda$", r"fit without $\lambda$", r"$\lambda$ alone"], loc="lower left",
-                         bbox_to_anchor=(0.0, 0.0), ncol=4, fontsize=big, handlelength=2.2, columnspacing=1.6, borderaxespad=0.0)
-        # key to the number in each panel, on the legend row; legend and key are centered together under the panels
+        fig.text(xc, 0.31 / H, "angular radius (arcmin)", fontsize=label, ha="center")           # 9 pt, as in the examples figure: the exponent is 6 pt
+        fig.text(0.010, (BOT + (H - BOT - TOP) / 2) / H, r"rotation velocity (km s$^{-1}$)", fontsize=label, rotation=90, va="center")
+        h = [plt.Line2D([], [], marker="o", ms=2.0, mew=0, color="0.1", lw=0.5), plt.Line2D([], [], color=OK["vermilion"], lw=1.2)]
+        leg = fig.legend(h, ["observed", "fit"], loc="lower left", bbox_to_anchor=(0.0, 0.0), ncol=2, fontsize=big, handlelength=2.2,
+                         columnspacing=1.6, borderaxespad=0.0)
+        # key to the number above each picture, on the legend row; legend and key are centered together under the panels
         kw = dict(fontsize=big)
-        key = HPacker(children=[TextArea("0.0025", textprops=dict(color="white", bbox=dict(facecolor="0.1", edgecolor="none", pad=1.5), **kw)),
-                                TextArea("  redshift", textprops=kw)],
+        key = HPacker(children=[TextArea("0.0025", textprops=dict(color=OK["blue"], **kw)), TextArea(" redshift", textprops=kw)],
                       align="baseline", pad=0, sep=0)
         kbox = AnchoredOffsetbox(loc="lower left", child=key, pad=0, borderpad=0, frameon=False,
                                  bbox_to_anchor=(0.0, 0.0), bbox_transform=fig.transFigure)
@@ -531,5 +555,7 @@ if __name__ == "__main__":
     save(examples_figure(mm, res, zned), os.path.join(HERE, "rotation_examples"))
     save(summary_figure(mm, res), os.path.join(HERE, "rotation_summary"))
     with matplotlib.rc_context({"savefig.bbox": "standard"}):          # every page keeps its exact size
+        for old in glob.glob(os.path.join(HERE, "rotation_thumbnails_*.p*")):      # the number of pages can change
+            os.remove(old)
         for k, fig in enumerate(thumbnail_figures(mm, res, zned, order="z" if len(zned) else "shape"), 1):     # the paper orders them by redshift
             save(fig, os.path.join(HERE, f"rotation_thumbnails_{k}"))
