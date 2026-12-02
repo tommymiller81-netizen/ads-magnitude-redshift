@@ -257,6 +257,11 @@ def statistics(res, mm, gal):
         f"16% {rho.quantile(0.16):.2f}, 84% {rho.quantile(0.84):.2f}; negative in {int((rho < 0).sum())}")
     q = res.R_own.quantile([0.16, 0.5, 0.84]).values
     add(f"own R [Mpc]: fits with no term {int((~np.isfinite(res.R_own)).sum())} (counted as infinite); 16% {q[0]:.1f}, median {q[1]:.1f}, 84% {q[2]:.1f}; c/R at the median {C_KMS / q[1] / 1e3:.1f} km/s/kpc")
+    G_SI, MPC_M, PC_M, MSUN = 6.6743e-11, 3.0856776e22, 3.0856776e16, 1.98847e30
+    dens = lambda R: 3 * (C_KMS * 1e3) ** 2 / (8 * np.pi * G_SI * (R * MPC_M) ** 2)      # rho = 3 c^2 / (8 pi G R^2), kg/m^3
+    add("equivalent density of the term, rho = 3c^2/(8 pi G R^2): " + "; ".join(
+        f"{lab} {dens(v):.2e} kg/m^3 = {dens(v) / (MSUN / PC_M ** 3):.2e} Msun/pc^3" for lab, v in (("median R", q[1]), ("16% R", q[0]), ("84% R", q[2])))
+        + "; the term equals the pull of ordinary matter of uniform density 2 rho")
     for gid, name, kind in EXAMPLES:
         r = res.loc[gid]
         add(f"  {name} ({kind}): {int(r.n)} points, ratio {r.ups_own:.2f}, R {r.R_own:.1f} Mpc, chi2/dof {r.chi2r_own:.2f} (gas and stars alone {r.chi2r_bar:.2f}); outer slope {r.slope_out:.2f}")

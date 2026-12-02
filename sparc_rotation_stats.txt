@@ -10,6 +10,7 @@ fitted mass-to-light ratio (with the term): 16% 0.61, median 1.30, 84% 3.39, lar
 fitted mass-to-light ratio without the term: median 1.94; lower with the term in 165 of 175 galaxies
 correlation between the fitted ratio and c^2/R^2 (164 fits with a term): median -0.65, 16% -0.82, 84% -0.46; negative in 164
 own R [Mpc]: fits with no term 10 (counted as infinite); 16% 27.0, median 46.2, 84% 84.2; c/R at the median 6.5 km/s/kpc
+equivalent density of the term, rho = 3c^2/(8 pi G R^2): median R 7.91e-23 kg/m^3 = 1.17e-03 Msun/pc^3; 16% R 2.31e-22 kg/m^3 = 3.42e-03 Msun/pc^3; 84% R 2.38e-23 kg/m^3 = 3.52e-04 Msun/pc^3; the term equals the pull of ordinary matter of uniform density 2 rho
   UGC 12732 (rising): 16 points, ratio 3.39, R 56.9 Mpc, chi2/dof 0.75 (gas and stars alone 23.04); outer slope 0.35
   NGC 4183 (flat): 23 points, ratio 1.77, R 72.9 Mpc, chi2/dof 0.23 (gas and stars alone 4.81); outer slope 0.02
 footnote, ratio limited to 0.2-0.8: median chi2/dof 8.44 with the term (31 below 1.5), 54.90 without; median R 34.5 Mpc; anti-de Sitter sign 171, de Sitter sign 4; ratio at the upper limit 125
