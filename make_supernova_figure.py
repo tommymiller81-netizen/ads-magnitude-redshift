@@ -76,70 +76,53 @@ def statistics(sn, d):
 
 
 def figure(d):
-    # One panel built like each panel of the redshift figure (make_density_map.py), with the same
-    # axes, panel size, colors, header and legend: M = m_b_corr - 5 log10 D_L(z) for each relation,
-    # relative to its overall median, magnitudes increasing upward. Color depth is the density of
-    # light curves in magnitude at each log10 z for the de Sitter and Hubble relations (cond_map of
-    # make_density_map.py, with windows of at least NB light curves and a magnitude smoothing of
-    # SY_SN), drawn only over the redshifts that have data. Solid lines are running medians of NB
-    # light curves (windows half overlapping) and dashed lines the 16th and 84th percentiles of the
-    # same windows, taken from the data without smoothing. Flat LCDM is drawn as a median line only.
+    # One panel with the axes, panel size, line styles and colors of each panel of the redshift
+    # figure (make_density_map.py): log10 z on XLIM; M = m_b_corr - 5 log10 D_L(z) for each relation,
+    # relative to its overall median, on -10..+12 mag, magnitudes increasing upward. Solid lines are
+    # running medians (40 light curves per window, half overlapping), dashed lines the 16th and 84th
+    # percentiles (not drawn for flat LCDM, which lies on the Hubble relation).
     from matplotlib.lines import Line2D
-    from matplotlib.patches import Patch
-    from matplotlib.ticker import FixedLocator
-    import make_density_map as dm
+    from matplotlib.ticker import FixedLocator, MultipleLocator
+    from matplotlib.offsetbox import AnchoredOffsetbox, HPacker, TextArea
     from make_figure import XLIM, neg
-    NB, SY_SN = 40, 0.05
-    EDGE = {"de Sitter": dm.EDGE["ds"], "Hubble": dm.EDGE["h"], "LCDM": BLUE}
+    EDGE = {"de Sitter": "#00664a", "Hubble": "#9b4a7e", "LCDM": BLUE}   # line colors of the redshift figure
     z, m = d.zHD.values, d.m_b_corr.values
     order = np.argsort(z); lz = np.log10(z)[order]
     f1, a1 = plt.subplots(3, 1, figsize=(5.8, 6.9), sharex=True, gridspec_kw=dict(hspace=0.62))
     p = a1[0].get_position(); W, H, L = p.width * 5.8, p.height * 6.9, p.x0 * 5.8; plt.close(f1)
     B, T = 0.95, 0.40; FH = B + H + T                                    # same panel size in inches
     fig = plt.figure(figsize=(5.8, FH)); ax = fig.add_axes([L / 5.8, B / FH, W / 5.8, H / FH])
-    Mrel = {}
+    nb = 40; idx = range(0, len(z) - nb, nb // 2)
+    xs = np.array([np.median(lz[i:i + nb]) for i in idx]); span = {}
     for key, _, f, _, _ in LAWS:
-        M = m - 5 * np.log10(f(z)); Mrel[key] = (M - np.median(M))[order]
-    keep = (dm.NMIN, dm.SY0, dm.NREF); dm.NMIN, dm.SY0, dm.NREF = NB, SY_SN, 5 * NB   # as the redshift figure, scaled to this sample
-    try:
-        maps = {k: dm.cond_map(lz, Mrel[k]) for k in ("de Sitter", "Hubble")}
-    finally:
-        dm.NMIN, dm.SY0, dm.NREF = keep
-    idx = list(range(0, len(z) - NB, NB // 2))                           # windows of NB light curves, half overlapping
-    xs = np.array([np.median(lz[i:i + NB]) for i in idx])
-    xc = maps["de Sitter"][0]; cv = (xc >= xs.min()) & (xc <= xs.max())  # density drawn over the range of the medians
-    yc = 0.5 * (dm.YB[1:] + dm.YB[:-1]); rv = (yc >= dm.YLIM[0] - 1) & (yc <= dm.YLIM[1] + 1)
-    dm.image(ax, xc[cv], dm.blend(maps["de Sitter"][1][cv][:, rv], maps["Hubble"][1][cv][:, rv]), yc, rv)
-    span = {}
-    for key in ("Hubble", "de Sitter", "LCDM"):
-        q = np.array([np.percentile(Mrel[key][i:i + NB], [16, 50, 84]) for i in idx])
-        ax.plot(xs, q[:, 1], color=EDGE[key], lw=1.3, ls="-" if key != "LCDM" else (0, (1, 1.5)), zorder=5)
-        if key != "LCDM":
-            for j in (0, 2):
-                ax.plot(xs, q[:, j], color=EDGE[key], lw=0.55, ls=(0, (3, 1.5)), zorder=5)
-        span[key] = float(q[:, 1].max() - q[:, 1].min())
-    figure.info = (f"running medians of {NB} light curves: {len(idx)} windows, median log10 z from {xs.min():.2f} to {xs.max():.2f} "
-                   f"(z from {10 ** xs.min():.3f} to {10 ** xs.max():.2f}); median spans: " + ", ".join(f"{k} {v:.1f} mag" for k, v in span.items()))
+        M = m - 5 * np.log10(f(z)); M = (M - np.median(M))[order]
+        med = np.array([np.median(M[i:i + nb]) for i in idx])
+        ax.plot(xs, med, color=EDGE[key], lw=1.3, ls="-" if key != "LCDM" else (0, (1, 1.5)), zorder=5)
+        span[key] = float(med.max() - med.min())
     ax.axhline(0, color="0.15", lw=0.7, ls=(0, (1, 1.6)), zorder=4)
-    kf = dm.kfmt; dm.kfmt = lambda n: kf(n) if n else ""                # no label where there are no light curves
-    try:
-        dm.frame(ax, lz, dm.YLIM, FixedLocator([-8, -4, 0, 4, 8]), lambda v, _: neg(f"{v:+.0f}") if v else "0",
-                 r"$M - M_{\rm median}$ (mag)")
-    finally:
-        dm.kfmt = kf
-    ax.set_xlabel(r"$\log_{10} z$")
+    ax.set_xlim(*XLIM); ax.set_ylim(-10.0, 12.0)
+    ax.yaxis.set_major_locator(FixedLocator([-8, -4, 0, 4, 8])); ax.yaxis.set_minor_locator(MultipleLocator(1))
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: neg(f"{v:+.0f}") if v else "0"))
+    ax.xaxis.set_major_locator(MultipleLocator(0.5)); ax.xaxis.set_minor_locator(MultipleLocator(0.25))
+    ax.set_ylabel(r"$M - M_{\rm median}$ (mag)"); ax.set_xlabel(r"$\log_{10} z$")
+    for x in np.arange(-2.5, 0.5 + 1e-9, 0.25):                         # N row, as in the redshift figure
+        n = int(((lz >= x - 0.125) & (lz < x + 0.125)).sum())
+        if n:
+            ax.text(x, 1.015, str(n) if n < 1000 else f"{n / 1e3:.1f}k", transform=ax.get_xaxis_transform(),
+                    ha="center", va="bottom", fontsize=7, color="0.4")
+    ax.text(-0.012, 1.015, "N", transform=ax.transAxes, ha="right", va="bottom", fontsize=7, color="0.4")
     y0, y1 = (int(1858.874 + v / 365.2425) for v in (d.PKMJD.min(), d.PKMJD.max()))   # years of the first and last peak
-    dm.header(ax, "", r"SN\ Ia", f"{y0}\u2013{y1}", [("medians span ", "0.35"), (f"de Sitter {span['de Sitter']:.1f} mag", EDGE["de Sitter"]),
-                                                    (", ", "0.35"), (f"Hubble {span['Hubble']:.1f} mag", EDGE["Hubble"])])
-    sw = {k: tuple(dm.blend(np.array([[a]]), np.array([[b]]))[0, 0]) for k, (a, b) in
-          {"ds": (1.0, 0.0), "h": (0.0, 1.0), "both": (1.0, 1.0)}.items()}
-    handles = [Patch(facecolor=sw[k], edgecolor=sw[k], lw=0.0, label=lab) for k, lab in
-               (("ds", "de Sitter"), ("h", "Hubble"), ("both", "both"))] + \
-              [Line2D([0], [0], color=EDGE["LCDM"], lw=1.3, ls=(0, (1, 1.5)), label=r"flat $\Lambda$CDM"),
-               Line2D([0], [0], color="0.15", lw=1.3, label="running median"),
-               Line2D([0], [0], color="0.15", lw=0.7, ls=(0, (1, 1.6)), label="overall median"),
-               Line2D([0], [0], color="0.15", lw=0.55, ls=(0, (3, 1.5)), label="16th and 84th percentiles")]
-    ax.legend(handles=handles, loc="upper center", ncol=4, bbox_to_anchor=(0.5, -0.30), handlelength=1.6, columnspacing=1.2)
+    ax.set_title(rf"$\mathbf{{SN\ Ia}}$ ({y0}" + "\u2013" + f"{y1})", loc="left", pad=15)
+    parts = [("medians span ", "0.35"), (f"de Sitter {span['de Sitter']:.1f} mag", EDGE["de Sitter"]),
+             (", ", "0.35"), (f"Hubble {span['Hubble']:.1f} mag", EDGE["Hubble"])]
+    box = HPacker(children=[TextArea(t, textprops=dict(color=c, fontsize=8)) for t, c in parts], align="baseline", pad=0, sep=0)
+    ax.add_artist(AnchoredOffsetbox(loc="lower right", child=box, pad=0, borderpad=0, frameon=False,
+                                    bbox_to_anchor=(1.0, 1.115), bbox_transform=ax.transAxes))
+    handles = [Line2D([0], [0], color=EDGE["de Sitter"], lw=1.3, label="de Sitter"),
+               Line2D([0], [0], color=EDGE["Hubble"], lw=1.3, label="Hubble"),
+               Line2D([0], [0], color=EDGE["LCDM"], lw=1.3, ls=(0, (1, 1.5)), label=r"flat $\Lambda$CDM"),
+               Line2D([0], [0], color="0.15", lw=0.7, ls=(0, (1, 1.6)), label="overall median")]
+    ax.legend(handles=handles, loc="upper center", ncol=4, bbox_to_anchor=(0.5, -0.30), handlelength=1.6, columnspacing=1.4)
     fig.patch.set_edgecolor(fig.patch.get_facecolor())
     for a_ in fig.axes:
         a_.patch.set_edgecolor(a_.patch.get_facecolor())
@@ -149,5 +132,5 @@ def figure(d):
 if __name__ == "__main__":
     sn, d = load()
     txt = statistics(sn, d); open(os.path.join(HERE, "supernova_stats.txt"), "w").write(txt + "\n"); print(txt)
-    fig = figure(d); print(figure.info); out = os.path.join(HERE, "supernova_magnitude_redshift")
-    fig.savefig(out + ".pdf", dpi=400); fig.savefig(out + ".png", dpi=300)
+    fig = figure(d); out = os.path.join(HERE, "supernova_magnitude_redshift")
+    fig.savefig(out + ".pdf"); fig.savefig(out + ".png", dpi=300)
