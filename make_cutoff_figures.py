@@ -6,8 +6,8 @@ Figures for the redshift-cutoff subsection and appendix A of the paper. No data 
    scaled to a peak of 1; N_z, the fraction of all objects below z, is
    [arctan(sqrt(z/(z+2))) - sqrt(z(z+2)) / (2 (z+1)^2)] / (pi/4).
    Mode (3/2)^(1/2) - 1 = 0.2247, median 1.4754.
-2. volume_area_circumference: volume V/R^3, surface area S/R^2 and circumference C/R of a sphere
-   centered on the observer, against its radial coordinate in each system: pseudo-Euclidean
+2. volume_area_circumference: volume, surface area and circumference of a sphere centered on the
+   observer, each divided by its value at the horizon, against its radial coordinate in each system: pseudo-Euclidean
    r1/R, elliptical chi, hyperbolic h/R, with Euclidean values for comparison.
    V = 2 pi R^3 (chi - sin chi cos chi), S = 4 pi R^2 sin^2 chi, C = 2 pi R sin chi, where
    sin chi = r1/R = tanh(h/R). Horizon values: pi^2, 4 pi, 2 pi.
@@ -26,6 +26,7 @@ from matplotlib.ticker import MultipleLocator
 import make_figure  # noqa: F401  (sets the house style: fonts, open frame, frameless legends)
 
 BLUE, VERMILION = "#0072B2", "#D55E00"                          # Okabe-Ito, color-blind safe
+DS_LINE, DS_FILL = "#00664a", "#009E73"                         # de Sitter: line and shading colors of the redshift figure
 C_EUC, C_PE, C_ELL, C_HYP = "0.45", "#E69F00", "#009E73", "#0072B2"
 DASH = (0, (3, 2))
 LABEL_FS = 8
@@ -82,15 +83,15 @@ def cutoff_figure(zmax=5.0, integral=False):
     else:
         fig, ax = plt.subplots(figsize=(4.3, 2.4))
     lo, hi = z <= Z_MEDIAN, z >= Z_MEDIAN
-    ax.fill_between(z[lo], 0, p[lo], color=tint(BLUE, 0.38), lw=0, zorder=1)
-    ax.fill_between(z[hi], 0, p[hi], color=tint(BLUE, 0.14), lw=0, zorder=1)
-    ax.plot(z, p, color=BLUE, lw=1.4, zorder=3)
-    ax.plot([Z_MEDIAN, Z_MEDIAN], [0, p_median], color=BLUE, lw=0.8, zorder=2)
-    ax.plot([Z_MODE], [p_mode], "o", ms=3.2, color=BLUE, mec=BLUE, mew=0.5, zorder=4)
-    ax.text(Z_MODE + 0.09, p_mode + 0.004, f"mode {Z_MODE:.2f}", fontsize=LABEL_FS, color=BLUE,
+    ax.fill_between(z[lo], 0, p[lo], color=tint(DS_FILL, 0.42), lw=0, zorder=1)
+    ax.fill_between(z[hi], 0, p[hi], color=tint(DS_FILL, 0.16), lw=0, zorder=1)
+    ax.plot(z, p, color=DS_LINE, lw=1.4, zorder=3)
+    ax.plot([Z_MEDIAN, Z_MEDIAN], [0, p_median], color=DS_LINE, lw=0.8, zorder=2)
+    ax.plot([Z_MODE], [p_mode], "o", ms=3.2, color=DS_LINE, mec=DS_LINE, mew=0.5, zorder=4)
+    ax.text(Z_MODE + 0.09, p_mode + 0.004, f"mode {Z_MODE:.2f}", fontsize=LABEL_FS, color=DS_LINE,
             ha="left", va="bottom")
     ax.text(Z_MEDIAN + 0.07, p_median + 0.012, f"median {Z_MEDIAN:.2f}", fontsize=LABEL_FS,
-            color=BLUE, ha="left", va="bottom")
+            color=DS_LINE, ha="left", va="bottom")
     ax.text(0.72, 0.07, "half", fontsize=LABEL_FS, color="0.15", ha="center", va="center")
     ax.text(2.05, 0.045, "half", fontsize=LABEL_FS, color="0.15", ha="center", va="center")
     ax.annotate(f"{100 * beyond:.0f}% beyond $z$ = {zmax:.0f}", xy=(zmax, 0.025), xytext=(zmax - 0.9, 0.025),
@@ -105,8 +106,8 @@ def cutoff_figure(zmax=5.0, integral=False):
         ax.set_xlabel(r"redshift $z$")
         return fig
     frac = n_below(z) / N_TOTAL
-    ax2.plot(z, frac, color=BLUE, lw=1.4, zorder=3)
-    ax2.plot([0, Z_MEDIAN, Z_MEDIAN], [0.5, 0.5, 0], color=BLUE, lw=0.7, ls=DASH, zorder=2)
+    ax2.plot(z, frac, color=DS_LINE, lw=1.4, zorder=3)
+    ax2.plot([0, Z_MEDIAN, Z_MEDIAN], [0.5, 0.5, 0], color=DS_LINE, lw=0.7, ls=DASH, zorder=2)
     ax2.text(zmax - 0.03, frac[-1] + 0.07, f"{100 * (1 - beyond):.0f}% below $z$ = {zmax:.0f}", fontsize=LABEL_FS,
              color="0.15", ha="right", va="bottom")
     ax2.set_ylim(0, 1.05)
@@ -122,38 +123,41 @@ def sphere(chi):
     return 2*np.pi*(chi - np.sin(chi)*np.cos(chi)), 4*np.pi*np.sin(chi)**2, 2*np.pi*np.sin(chi)
 
 
-def volume_figure(out="volume_area_circumference", xmax=4.0):
+def volume_figure(xmax=4.0):
+    """Three abutting panels with one y-axis: each quantity divided by its value at the horizon
+    (pi^2 R^3, 4 pi R^2, 2 pi R), so every curve ends on the line at 1. The quantity is named in the
+    panel title; one legend row below the panels."""
+    from matplotlib.ticker import FuncFormatter
     chi = np.linspace(0.0, np.pi/2, 1201)                        # elliptical: x = chi
     r1 = np.sin(chi)                                             # pseudo-Euclidean: x = r1/R
     h = np.linspace(0.0, xmax, 1601)                             # hyperbolic: x = h/R
     chi_h = np.arctan(np.sinh(h))                                # chi = gd(h/R)
     r = np.linspace(0.0, xmax, 801)                              # Euclidean: x = r/R
     euclid = (4*np.pi/3*r**3, 4*np.pi*r**2, 2*np.pi*r)
-    panels = [("volume / R$^3$", r"$\pi^2$", np.pi**2, 14.0, 2),
-              ("surface area / R$^2$", r"$4\pi$", 4*np.pi, 17.0, 5),
-              ("circumference / R", r"$2\pi$", 2*np.pi, 8.5, 2)]
-    fig, axes = plt.subplots(1, 3, figsize=(5.8, 2.15))
-    fig.subplots_adjust(left=0.075, right=0.995, bottom=0.27, top=0.97, wspace=0.42)
-    for k, (ax, (ylab, hlab, hval, ytop, ystep)) in enumerate(zip(axes, panels)):
-        ax.axhline(hval, color="0.35", lw=0.6, ls=(0, (1, 1.5)), zorder=1)
-        ax.text(xmax, hval + 0.025*ytop, hlab, fontsize=LABEL_FS, color="0.25", ha="right", va="bottom")
-        ax.plot(r1, sphere(chi)[k], color=C_PE, lw=1.4, zorder=3)
-        ax.plot(chi, sphere(chi)[k], color=C_ELL, lw=1.4, zorder=3)
-        ax.plot(h, sphere(chi_h)[k], color=C_HYP, lw=1.4, zorder=3)
-        ax.plot(r, euclid[k], color=C_EUC, lw=1.0, ls=DASH, zorder=4)
-        ax.plot([1.0], [sphere(np.pi/2)[k]], "o", ms=3.2, color=C_PE, mec=C_PE, mew=0.5, zorder=5)
-        ax.plot([np.pi/2], [sphere(np.pi/2)[k]], "o", ms=3.2, color=C_ELL, mec=C_ELL, mew=0.5, zorder=5)
-        ax.set_xlim(0, xmax); ax.set_ylim(0, ytop)
-        ax.xaxis.set_major_locator(MultipleLocator(1))
-        ax.yaxis.set_major_locator(MultipleLocator(ystep))
-        ax.set_ylabel(ylab)
+    hor = sphere(np.pi/2)                                        # horizon values: pi^2, 4 pi, 2 pi
+    panels = [("Volume", r"\pi^2\mathrm{R}^3"), (r"Surface\ area", r"4\pi\mathrm{R}^2"), ("Circumference", r"2\pi\mathrm{R}")]
+    fig, axes = plt.subplots(1, 3, figsize=(5.78, 2.72), sharey=True)
+    fig.subplots_adjust(left=0.055, right=0.995, bottom=0.235, top=0.905, wspace=0.09)
+    for k, (ax, (name, norm)) in enumerate(zip(axes, panels)):
+        ax.axhline(1.0, color="0.35", lw=0.6, ls=(0, (1, 1.5)), zorder=1)
+        ax.plot(r1, sphere(chi)[k] / hor[k], color=C_PE, lw=1.5, zorder=3)
+        ax.plot(chi, sphere(chi)[k] / hor[k], color=C_ELL, lw=1.5, zorder=3)
+        ax.plot(h, sphere(chi_h)[k] / hor[k], color=C_HYP, lw=1.5, zorder=3)
+        ax.plot(r, euclid[k] / hor[k], color=C_EUC, lw=1.0, ls=DASH, zorder=4)
+        for x0, col in ((1.0, C_PE), (np.pi/2, C_ELL)):
+            ax.plot([x0], [1.0], "o", ms=3.4, color=col, mec=col, mew=0.5, zorder=5)
+        ax.set_xlim(0, xmax); ax.set_ylim(0, 1.18)
+        ax.xaxis.set_major_locator(MultipleLocator(1)); ax.yaxis.set_major_locator(MultipleLocator(0.25))
+        ax.set_title(rf"$\mathbf{{{name}}}$ / ${norm}$", loc="left", pad=5)
+    axes[0].yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
+    axes[0].text(xmax, 1.0 + 0.024, "value at the horizon", fontsize=LABEL_FS, color="0.25", ha="right", va="bottom")
     axes[1].set_xlabel("radial coordinate")
-    handles = [Line2D([], [], color=C_PE, lw=1.4), Line2D([], [], color=C_ELL, lw=1.4),
-               Line2D([], [], color=C_HYP, lw=1.4), Line2D([], [], color=C_EUC, lw=1.0, ls=DASH)]
+    handles = [Line2D([], [], color=C_PE, lw=1.5), Line2D([], [], color=C_ELL, lw=1.5),
+               Line2D([], [], color=C_HYP, lw=1.5), Line2D([], [], color=C_EUC, lw=1.0, ls=DASH)]
     labels = [r"pseudo-Euclidean, $r_1/\mathrm{R}$", r"elliptical, $\chi$",
               r"hyperbolic, $h/\mathrm{R}$", r"Euclidean, $r/\mathrm{R}$"]
-    fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.53, -0.02), ncol=4,
-               fontsize=LABEL_FS, handlelength=2.2, columnspacing=1.4)
+    fig.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.525, -0.015), ncol=4,
+               fontsize=LABEL_FS, handlelength=2.0, columnspacing=1.4)
     return fig
 
 

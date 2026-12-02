@@ -129,13 +129,14 @@ def mark_quasars(ax, x50, where, fs=7, gap=0.03):
 
 
 def header(ax, letter, name, years, parts):
-    """Panel letter, sample name and years on the left; a colored statistics line on the right."""
+    """Panel letter, sample name and years on the left; an optional colored statistics line on the right."""
     ax.set_title(rf"$\mathbf{{{name}}}$ ({years})", loc="left", pad=15)
     ax.text(-0.075, 1.13, letter, transform=ax.transAxes, fontsize=10, fontweight="bold", va="bottom")
-    box = HPacker(children=[TextArea(t, textprops=dict(color=c, fontsize=8)) for t, c in parts],
-                  align="baseline", pad=0, sep=0)
-    ax.add_artist(AnchoredOffsetbox(loc="lower right", child=box, pad=0, borderpad=0, frameon=False,
-                                    bbox_to_anchor=(1.0, 1.115), bbox_transform=ax.transAxes))
+    if parts:
+        box = HPacker(children=[TextArea(t, textprops=dict(color=c, fontsize=8)) for t, c in parts],
+                      align="baseline", pad=0, sep=0)
+        ax.add_artist(AnchoredOffsetbox(loc="lower right", child=box, pad=0, borderpad=0, frameon=False,
+                                        bbox_to_anchor=(1.0, 1.115), bbox_transform=ax.transAxes))
 
 
 def frame(ax, lz, ylim, yticks, yfmt, ylabel):
@@ -205,8 +206,9 @@ def main(cfa="cfa_hb_sample.csv.gz", sdss="sdss_legacy_sample.csv.gz", desi="des
         ax1.axhline(0, color="0.15", lw=0.7, ls=(0, (1, 1.6)), zorder=4)
         frame(ax1, lz, YLIM, FixedLocator([-8, -4, 0, 4, 8]), lambda v, _: neg(f"{v:+.0f}") if v else "0",
               r"$M - M_{\rm median}$ (mag)")
-        header(ax1, letter, name, years, [("medians span ", "0.35"), (f"de Sitter {span['ds']:.1f} mag", EDGE["ds"]),
-                                          (", ", "0.35"), (f"Hubble {span['h']:.1f} mag", EDGE["h"])])
+        header(ax1, letter, name, years, [])                        # the spans are in the paper's text and table
+        if letter != "b":
+            ax1.set_ylabel("")                                      # one y-axis label, on the middle panel
         if x50 is not None:
             mark_quasars(ax1, x50, "top")
         # figure 2: apparent magnitude, compact row

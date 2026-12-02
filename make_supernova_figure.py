@@ -83,7 +83,6 @@ def figure(d):
     # percentiles (not drawn for flat LCDM, which lies on the Hubble relation).
     from matplotlib.lines import Line2D
     from matplotlib.ticker import FixedLocator, MultipleLocator
-    from matplotlib.offsetbox import AnchoredOffsetbox, HPacker, TextArea
     from make_figure import XLIM, neg
     EDGE = {"de Sitter": "#00664a", "Hubble": "#9b4a7e", "LCDM": BLUE}   # line colors of the redshift figure
     z, m = d.zHD.values, d.m_b_corr.values
@@ -113,11 +112,6 @@ def figure(d):
     ax.text(-0.012, 1.015, "N", transform=ax.transAxes, ha="right", va="bottom", fontsize=7, color="0.4")
     y0, y1 = (int(1858.874 + v / 365.2425) for v in (d.PKMJD.min(), d.PKMJD.max()))   # years of the first and last peak
     ax.set_title(rf"$\mathbf{{SN\ Ia}}$ ({y0}" + "\u2013" + f"{y1})", loc="left", pad=15)
-    parts = [("medians span ", "0.35"), (f"de Sitter {span['de Sitter']:.1f} mag", EDGE["de Sitter"]),
-             (", ", "0.35"), (f"Hubble {span['Hubble']:.1f} mag", EDGE["Hubble"])]
-    box = HPacker(children=[TextArea(t, textprops=dict(color=c, fontsize=8)) for t, c in parts], align="baseline", pad=0, sep=0)
-    ax.add_artist(AnchoredOffsetbox(loc="lower right", child=box, pad=0, borderpad=0, frameon=False,
-                                    bbox_to_anchor=(1.0, 1.115), bbox_transform=ax.transAxes))
     handles = [Line2D([0], [0], color=EDGE["de Sitter"], lw=1.3, label="de Sitter"),
                Line2D([0], [0], color=EDGE["Hubble"], lw=1.3, label="Hubble"),
                Line2D([0], [0], color=EDGE["LCDM"], lw=1.3, ls=(0, (1, 1.5)), label=r"flat $\Lambda$CDM"),

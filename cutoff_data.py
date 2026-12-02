@@ -36,11 +36,12 @@ import numpy as np, pandas as pd
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
+from matplotlib.offsetbox import AnchoredOffsetbox, HPacker, TextArea
 from matplotlib.ticker import FixedLocator, FixedFormatter, NullLocator
 from scipy import stats
 import make_figure  # noqa: F401  (house style)
 
-BLUE = "#0072B2"
+DS_LINE = "#00664a"                             # de Sitter: line color of the redshift figure
 LINES = []
 
 
@@ -153,14 +154,14 @@ def always_visible(s):
 def figure(S, AV):
     order = ["SDSS", "Parkes", "2-Jy", "3CRR"]
     fig, axes = plt.subplots(2, 2, figsize=(5.7, 4.3))
-    fig.subplots_adjust(left=0.11, right=0.985, top=0.95, bottom=0.17, wspace=0.3, hspace=0.55)
+    fig.subplots_adjust(left=0.105, right=0.985, top=0.95, bottom=0.165, wspace=0.2, hspace=0.36)
     for ax, k in zip(axes.ravel(), order):
         a, s = AV[k], S[k]
         e = a["edges"]; w = np.diff(e); zc = 0.5 * (e[:-1] + e[1:])
         if k == "SDSS":
             ax.axvspan(2.7, 3.5, color="0.9", lw=0, zorder=0)
         zz = np.linspace(e[0], e[-1], 400)
-        ax.plot(zz, a["A"] * dndz(zz), color=BLUE, lw=1.2, zorder=2)
+        ax.plot(zz, a["A"] * dndz(zz), color=DS_LINE, lw=1.2, zorder=2)
         ok = a["n"] > 0
         ax.errorbar(zc[ok], a["n"][ok] / w[ok], yerr=np.sqrt(a["n"][ok]) / w[ok], fmt="o", ms=2.6, color="0.1",
                     mew=0, elinewidth=0.6, capsize=0, zorder=3)
@@ -176,10 +177,16 @@ def figure(S, AV):
             t = [v for v in t if str(v).startswith("1")]
         ax.yaxis.set_major_locator(FixedLocator(t)); ax.yaxis.set_minor_locator(NullLocator())
         ax.yaxis.set_major_formatter(FixedFormatter([f"{v:,}" for v in t]))
-        ax.set_title(f"{s['title']}, N = {len(a['z'])}", fontsize=8, loc="left", pad=3)
-        ax.set_xlabel(r"redshift $z$", fontsize=8)
-        ax.set_ylabel("sources per unit $z$" if k in ("2-Jy", "3CRR") else "quasars per unit $z$", fontsize=8)
-    h = [Line2D([], [], color=BLUE, lw=1.2), Line2D([], [], color="0.1", marker="o", ms=2.6, lw=0, mew=0),
+        name, _, band = s["title"].partition(" (")                # bold sample name, as in the other figures
+        box = HPacker(children=[TextArea(name, textprops=dict(fontsize=8, fontweight="bold")),
+                                TextArea(f" ({band}, N = {len(a['z']):,}", textprops=dict(fontsize=8))], align="baseline", pad=0, sep=0)
+        ax.add_artist(AnchoredOffsetbox(loc="lower left", child=box, pad=0, borderpad=0, frameon=False,
+                                        bbox_to_anchor=(0.0, 1.02), bbox_transform=ax.transAxes))
+        if k in ("2-Jy", "3CRR"):                                 # axis labels once per row and column
+            ax.set_xlabel(r"redshift $z$", fontsize=8)
+        if k in ("SDSS", "2-Jy"):
+            ax.set_ylabel("sources per unit $z$" if k == "2-Jy" else "quasars per unit $z$", fontsize=8)
+    h = [Line2D([], [], color=DS_LINE, lw=1.2), Line2D([], [], color="0.1", marker="o", ms=2.6, lw=0, mew=0),
          Line2D([], [], color="0.1", marker="v", ms=2.8, lw=0, mew=0), Patch(facecolor="0.9", edgecolor="0.9")]
     fig.legend(h, ["static de Sitter, uniform population", "observed", "none observed",
                    "SDSS color-selection gap"], loc="lower center", bbox_to_anchor=(0.54, -0.005), ncol=2,

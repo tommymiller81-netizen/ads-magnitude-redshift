@@ -39,6 +39,7 @@ import matplotlib.pyplot as plt
 import matplotlib.patheffects as pe
 from matplotlib.ticker import FuncFormatter, NullFormatter, LogLocator, MultipleLocator, MaxNLocator
 from scipy.optimize import least_squares, minimize_scalar
+from matplotlib.offsetbox import AnchoredOffsetbox, HPacker, TextArea
 import make_figure  # noqa: F401  (sets the house style: fonts, open frame, frameless legends)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -432,8 +433,21 @@ def thumbnail_figures(mm, res, zned, nrow=9, ncol=7, big=6.5, mid=5.0, small=4.3
         fig.text(0.012, (BOT + (H - BOT - TOP) / 2) / H, r"rotation velocity (km s$^{-1}$)", fontsize=big, rotation=90, va="center")
         h = [plt.Line2D([], [], marker="o", ms=1.6, mew=0, color="0.1", lw=0.4), plt.Line2D([], [], color=OK["vermilion"], lw=1.1),
              plt.Line2D([], [], color="0.5", lw=0.8, ls=(0, (3, 1.5)))]
-        fig.legend(h, ["observed", r"fit with $\lambda$", r"fit without $\lambda$ (gas and stars alone)"], loc="lower center",
-                   bbox_to_anchor=(0.5325, 0.0), ncol=3, fontsize=big, handlelength=2.2, columnspacing=1.6)
+        leg = fig.legend(h, ["observed", r"fit with $\lambda$", r"fit without $\lambda$"], loc="lower left",
+                         bbox_to_anchor=(0.0, 0.0), ncol=3, fontsize=big, handlelength=2.2, columnspacing=1.6, borderaxespad=0.0)
+        # key to the two numbers in each panel, on the legend row; legend and key are centered together under the panels
+        kw = dict(fontsize=big)
+        key = HPacker(children=[TextArea("0.4", textprops=dict(color="0.25", **kw)), TextArea(r" $\chi^2$ per degree of freedom", textprops=kw),
+                                TextArea("      0.0025", textprops=dict(color=OK["blue"], **kw)), TextArea(" redshift", textprops=kw)],
+                      align="baseline", pad=0, sep=0)
+        kbox = AnchoredOffsetbox(loc="lower left", child=key, pad=0, borderpad=0, frameon=False,
+                                 bbox_to_anchor=(0.0, 0.0), bbox_transform=fig.transFigure)
+        fig.add_artist(kbox); fig.canvas.draw()
+        inv = fig.transFigure.inverted(); lb = leg.get_window_extent().transformed(inv); kb = kbox.get_window_extent().transformed(inv)
+        tb = leg.get_texts()[0].get_window_extent().transformed(inv); gap = 0.03
+        x0 = 0.5325 - (lb.width + gap + kb.width) / 2
+        leg.set_bbox_to_anchor((x0, 0.0), transform=fig.transFigure)
+        kbox.set_bbox_to_anchor((x0 + lb.width + gap, tb.y0 - (kb.height - tb.height) / 2), transform=fig.transFigure)
         figs.append(fig)
     return figs
 
