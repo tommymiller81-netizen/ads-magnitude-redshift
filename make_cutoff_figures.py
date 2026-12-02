@@ -27,7 +27,7 @@ import make_figure  # noqa: F401  (sets the house style: fonts, open frame, fram
 
 BLUE, VERMILION = "#0072B2", "#D55E00"                          # Okabe-Ito, color-blind safe
 DS_LINE, DS_FILL = "#00664a", "#009E73"                         # de Sitter: line and shading colors of the redshift figure
-C_EUC, C_PE, C_ELL, C_HYP = "0.45", "#E69F00", "#009E73", "#0072B2"
+C_EUC, C_PE, C_ELL, C_HYP = "0.45", "#E69F00", "#0072B2", DS_LINE         # hyperbolic in the de Sitter green
 DASH = (0, (3, 2))
 LABEL_FS = 8
 
