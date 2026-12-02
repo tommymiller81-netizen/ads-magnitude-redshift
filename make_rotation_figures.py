@@ -220,6 +220,22 @@ def point_table(mm):
     return p
 
 
+def parameter_correlation(mm, res):
+    """Correlation coefficient between the two fitted parameters, U and c^2/R^2, of each fit that has a
+    term: from the covariance matrix (J^T J)^-1 of the weighted least-squares problem at the best fit."""
+    out = {}
+    for gid, g in mm.groupby("ID", sort=False):
+        R = res.R_own[gid]
+        if not np.isfinite(R) or len(g) < 4:
+            continue
+        a = arrays(g); v = vmodel(a, res.ups_own[gid], (C_KMS / (R * 1e3)) ** 2)
+        if (v <= 0).any():
+            continue
+        J = np.column_stack([a["star"] / (2 * v), a["r"] ** 2 / (2 * v)]) / a["e"][:, None]
+        C = np.linalg.inv(J.T @ J); out[gid] = C[0, 1] / np.sqrt(C[0, 0] * C[1, 1])
+    return pd.Series(out)
+
+
 def statistics(res, mm, gal):
     L = []; add = L.append
     med = lambda c: float(np.nanmedian(c)); good = lambda c: int((c < GOOD).sum())
@@ -234,6 +250,10 @@ def statistics(res, mm, gal):
     u = res.ups_own
     add(f"fitted mass-to-light ratio (with the term): 16% {u.quantile(0.16):.2f}, median {u.median():.2f}, 84% {u.quantile(0.84):.2f}, largest {u.max():.1f}; "
         f"below {U_LIM[0]}: {int((u < U_LIM[0]).sum())}, above {U_LIM[1]}: {int((u > U_LIM[1]).sum())}, above 2: {int((u > 2).sum())}, above 5: {int((u > 5).sum())}")
+    add(f"fitted mass-to-light ratio without the term: median {res.ups_bar.median():.2f}; lower with the term in {int((u < res.ups_bar - 1e-6).sum())} of {len(res)} galaxies")
+    rho = parameter_correlation(mm, res)
+    add(f"correlation between the fitted ratio and c^2/R^2 ({len(rho)} fits with a term): median {rho.median():.2f}, "
+        f"16% {rho.quantile(0.16):.2f}, 84% {rho.quantile(0.84):.2f}; negative in {int((rho < 0).sum())}")
     q = res.R_own.quantile([0.16, 0.5, 0.84]).values
     add(f"own R [Mpc]: fits with no term {int((~np.isfinite(res.R_own)).sum())} (counted as infinite); 16% {q[0]:.1f}, median {q[1]:.1f}, 84% {q[2]:.1f}; c/R at the median {C_KMS / q[1] / 1e3:.1f} km/s/kpc")
     for gid, name, kind in EXAMPLES:
