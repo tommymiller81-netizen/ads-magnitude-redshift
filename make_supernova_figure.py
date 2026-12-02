@@ -58,6 +58,7 @@ def fit(z, m, e, f):
 def statistics(sn, d):
     z, m, e, mraw = d.zHD.values, d.m_b_corr.values, d.m_b_corr_err_DIAG.values, d.mB.values
     L = [f"light curves in the table {len(sn)}; used (not calibrators, z > {ZMIN}) {len(d)}; z from {z.min():.4f} to {z.max():.3f}"]
+    L.append(f"years of peak brightness (from PKMJD): {int(1858.874 + d.PKMJD.min() / 365.2425)} to {int(1858.874 + d.PKMJD.max() / 365.2425)}")
     for name, _, f, _, _ in LAWS:
         _, _, rms, c2 = fit(z, m, e, f); L.append(f"  {name:10s} all z: rms {rms:.2f} mag, chi2/dof {c2:.1f}")
     for n in (0.5, 1, 2):                                   # factors of (1+z) in the de Sitter luminosity distance
@@ -110,7 +111,8 @@ def figure(d):
             ax.text(x, 1.015, str(n) if n < 1000 else f"{n / 1e3:.1f}k", transform=ax.get_xaxis_transform(),
                     ha="center", va="bottom", fontsize=7, color="0.4")
     ax.text(-0.012, 1.015, "N", transform=ax.transAxes, ha="right", va="bottom", fontsize=7, color="0.4")
-    ax.set_title(r"$\mathbf{Supernovae}$", loc="left", pad=15)
+    y0, y1 = (int(1858.874 + v / 365.2425) for v in (d.PKMJD.min(), d.PKMJD.max()))   # years of the first and last peak
+    ax.set_title(rf"$\mathbf{{SN\ Ia}}$ ({y0}" + "\u2013" + f"{y1})", loc="left", pad=15)
     parts = [("medians span ", "0.35"), (f"de Sitter {span['de Sitter']:.1f} mag", EDGE["de Sitter"]),
              (", ", "0.35"), (f"Hubble {span['Hubble']:.1f} mag", EDGE["Hubble"])]
     box = HPacker(children=[TextArea(t, textprops=dict(color=c, fontsize=8)) for t, c in parts], align="baseline", pad=0, sep=0)
