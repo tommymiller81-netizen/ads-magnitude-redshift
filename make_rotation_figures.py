@@ -282,11 +282,33 @@ def statistics(res, mm, gal):
 
 
 # ---------------------------------------------------------------- figures
+def compress_pictures(path, quality=85):
+    """Store the photographs in a PDF as JPEG. Needs PyMuPDF; without it the file is left as written, several times larger."""
+    try:
+        import pymupdf
+    except ImportError:
+        return
+    doc = pymupdf.open(path); n = 0
+    for page in doc:
+        for im in page.get_images(full=True):
+            pix = pymupdf.Pixmap(doc, im[0])
+            if pix.n - pix.alpha == 3 and pix.width * pix.height > 10000:
+                page.replace_image(im[0], stream=pix.tobytes("jpeg", jpg_quality=quality)); n += 1
+            pix = None                                          # release each picture before the file is closed
+    if n:
+        doc.save(path + ".tmp", garbage=4, deflate=True)
+    doc.close()
+    if n:
+        os.replace(path + ".tmp", path)
+
+
 def save(fig, out):
     fig.patch.set_edgecolor(fig.patch.get_facecolor())          # opaque outlines only (no transparency in the PDF)
     for a in fig.axes:
         a.patch.set_edgecolor(a.patch.get_facecolor())
     fig.savefig(out + ".pdf"); fig.savefig(out + ".png", dpi=300)
+    if any(a.images for a in fig.axes):
+        compress_pictures(out + ".pdf")
 
 
 def examples_figure(mm, res, zned=None):
@@ -376,19 +398,36 @@ def fmt_chi(x):
     return f"{x:.2f}" if x < 0.095 else (f"{x:.1f}" if x < 9.95 else f"{x:.0f}")
 
 
+LAMBDA_DASH = (0, (5, 1.5, 1, 1.5))                             # the lambda term, as in the examples figure
 HALO = [pe.withStroke(linewidth=1.6, foreground="white")]      # opaque white outline keeps the numbers off the data
 
 
-def thumbnail_figures(mm, res, zned, nrow=9, ncol=7, big=6.5, mid=5.0, small=4.3, order="shape"):
+def load_pictures(here=HERE):
+    """Pictures of the galaxies, written by fetch_galaxy_images.py: {ID: array}. Empty if the sheet is absent."""
+    sheet, table = os.path.join(here, "galaxy_images.jpg"), os.path.join(here, "galaxy_images.csv")
+    if not (os.path.exists(sheet) and os.path.exists(table)):
+        return {}
+    from PIL import Image
+    im = np.asarray(Image.open(sheet).convert("RGB")); t = pd.read_csv(table, index_col=0)
+    w, h = im.shape[1] // (t.column.max() + 1), im.shape[0] // (t.row.max() + 1)
+    return {gid: im[r.row * h:(r.row + 1) * h, r.column * w:(r.column + 1) * w] for gid, r in t.iterrows()}
+
+
+def thumbnail_figures(mm, res, zned, nrow=7, ncol=7, big=6.5, mid=5.0, small=4.3, order="shape", pictures=None):
     """All galaxies on pages of nrow x ncol panels: order="shape" groups them by shape and orders them by outer slope
     within a group; order="z" or "slope" gives one sequence without groups.
-    Each group starts on a new row with a card that names it. The horizontal axis is the angular radius, r/D with
-    SPARC's distance D, in arcminutes. Each panel carries chi^2 per degree of freedom of the fit
-    with the term and, below it, the redshift listed by NED (the angular diameter out to the last measured point, in arcminutes,
-    if sparc_ned_redshifts.csv is absent). Returns one figure per page."""
+    Each group starts on a new row with a card that names it. Above each curve is a picture of the galaxy with its
+    major axis horizontal (fetch_galaxy_images.py), above the picture its name, and in its corner the redshift listed by NED (the
+    angular diameter out to the last measured point, in arcminutes, if sparc_ned_redshifts.csv is absent). The horizontal
+    axis of the curve is the angular radius, r/D with SPARC's distance D, in arcminutes. The straight line is the term alone.
+    Returns one figure per page."""
+    pictures = load_pictures() if pictures is None else pictures
+
     def panel(ax, g, r):
         a = arrays(g); s = 0.0 if not np.isfinite(r.R_own) else (C_KMS / r.R_own / 1e3) ** 2
         x = arcmin(g.r.values, r.D)
+        if s > 0:                                         # the term alone, v = c r / R: a straight line through the origin
+            rr = np.array([0.0, g.r.max() * 1.06]); ax.plot(arcmin(rr, r.D), np.sqrt(s) * rr, color=OK["blue"], lw=0.6, ls=LAMBDA_DASH)
         ax.plot(x, vmodel(a, r.ups_bar, 0.0), color="0.5", lw=0.6, ls=(0, (3, 1.5)))
         ax.plot(x, vmodel(a, r.ups_own, s), color=OK["vermilion"], lw=0.9)
         ax.errorbar(x, g.Vobs, yerr=g.eV, fmt="o", ms=0.9, mew=0, color="0.1", elinewidth=0.3, capsize=0, zorder=5)
@@ -398,10 +437,14 @@ def thumbnail_figures(mm, res, zned, nrow=9, ncol=7, big=6.5, mid=5.0, small=4.3
         ax.tick_params(labelsize=small, length=1.5, pad=1, width=0.4)
         for sp in ax.spines.values():
             sp.set_linewidth(0.4)
-        ax.text(0.0, 1.05, pretty(r.name), transform=ax.transAxes, fontsize=mid, fontweight="bold", va="bottom")
-        low = fmt_z(zned[r.name]) if r.name in zned.index else (f"{2 * x.max():.1f}" if 2 * x.max() < 9.95 else f"{2 * x.max():.0f}") + "\u2032"
-        ax.text(0.97, 0.19, fmt_chi(r.chi2r_own), transform=ax.transAxes, fontsize=mid, va="bottom", ha="right", color="0.25", path_effects=HALO, zorder=6)
-        ax.text(0.97, 0.04, low, transform=ax.transAxes, fontsize=mid, va="bottom", ha="right", color=OK["blue"], path_effects=HALO, zorder=6)
+        return fmt_z(zned[r.name]) if r.name in zned.index else (f"{2 * x.max():.1f}" if 2 * x.max() < 9.95 else f"{2 * x.max():.0f}") + "\u2032"
+
+    def picture(ax, gid, low):
+        ax.imshow(pictures[gid], interpolation="none", aspect="auto"); ax.set_xticks([]); ax.set_yticks([])     # the PDF keeps the pixels of the picture
+        for sp in ax.spines.values():
+            sp.set_visible(False)
+        ax.text(0.97, 0.06, low, transform=ax.transAxes, fontsize=small, color="white", va="bottom", ha="right",
+                path_effects=[pe.withStroke(linewidth=1.3, foreground="0.05")])                # the redshift, in the corner of the picture
 
     def card(ax, name, rule, sub):
         ax.axis("off")
@@ -420,42 +463,52 @@ def thumbnail_figures(mm, res, zned, nrow=9, ncol=7, big=6.5, mid=5.0, small=4.3
         key = zned.reindex(res.index) if order == "z" else res.slope_out
         cells = [("gal", gid) for gid in key.sort_values(ascending=(order == "z"), na_position="last", kind="stable").index]
     per = nrow * ncol; pages = [cells[i:i + per] for i in range(0, len(cells), per)]; figs = []
-    FULL, BOT, TOP, HS = 7.9, 0.577, 0.150, 0.76                      # full page height, bottom and top margins [in], hspace
-    ph = (FULL - BOT - TOP) / (nrow + (nrow - 1) * HS)                # panel height [in], the same on every page
+    W, FULL, BOT, TOP = 5.9, 7.9, 0.577, 0.16                         # page width and full height, bottom and top margins [in]
+    LEFT, RIGHT, WS = 0.07 * W, 0.005 * W, 0.50                       # side margins [in]; gap between columns in panel widths
+    pw = (W - LEFT - RIGHT) / (ncol + (ncol - 1) * WS)                # panel width [in]
+    NAME, GAP, TICK, ROW = 0.075, 0.04, 0.115, 0.075                  # name line, picture-to-curve gap, tick labels, gap between rows [in]
+    ih = pw / 1.5 if pictures else 0.0                                # picture height [in]: 3:2 frames
+    pitch = (FULL - BOT - TOP + ROW) / nrow                           # row pitch [in], the same on every page
+    ph = pitch - NAME - ih - (GAP if pictures else 0.0) - TICK - ROW  # height of the curve panel [in]
     for page in pages:
-        nr = int(np.ceil(len(page) / ncol)); page = page + [None] * (nr * ncol - len(page))
-        H = BOT + TOP + ph * (nr + (nr - 1) * HS)                     # a short last page is only as tall as its rows
-        fig, axs = plt.subplots(nr, ncol, figsize=(5.9, H), squeeze=False)
-        fig.subplots_adjust(left=0.07, right=0.995, top=1 - TOP / H, bottom=BOT / H, wspace=0.50, hspace=HS)
-        for ax, c in zip(axs.flat, page):
+        nr = int(np.ceil(len(page) / ncol))
+        H = BOT + TOP + nr * pitch - ROW                              # a short last page is only as tall as its rows
+        fig = plt.figure(figsize=(W, H))
+        for k, c in enumerate(page):
             if c is None:
-                ax.set_visible(False)
-            elif c[0] == "card":
-                card(ax, *c[1:])
-            else:
-                panel(ax, mm[mm.ID == c[1]], res.loc[c[1]])
-        fig.text(0.5325, 0.292 / H, "angular radius (arcmin)", fontsize=big, ha="center")
+                continue
+            i, j = divmod(k, ncol); x0 = LEFT + j * pw * (1 + WS); ytop = H - TOP - i * pitch - NAME      # top of the picture [in]
+            ax = fig.add_axes([x0 / W, (ytop - ih - (GAP if pictures else 0.0) - ph) / H, pw / W, ph / H])
+            if c[0] == "card":
+                card(ax, *c[1:]); continue
+            low = panel(ax, mm[mm.ID == c[1]], res.loc[c[1]])
+            if c[1] in pictures:
+                axi = fig.add_axes([x0 / W, (ytop - ih) / H, pw / W, ih / H]); picture(axi, c[1], low)
+            else:                                                     # without pictures the redshift goes at the right of the name line
+                fig.text((x0 + pw) / W, (ytop + 0.018) / H, low, fontsize=small, color="0.1", va="bottom", ha="right")
+            fig.text(x0 / W, (ytop + 0.018) / H, pretty(c[1]), fontsize=small, color="0.35", va="bottom")
+        xc = (LEFT + (W - RIGHT)) / 2 / W
+        fig.text(xc, 0.292 / H, "angular radius (arcmin)", fontsize=big, ha="center")
         fig.text(0.012, (BOT + (H - BOT - TOP) / 2) / H, r"rotation velocity (km s$^{-1}$)", fontsize=big, rotation=90, va="center")
         h = [plt.Line2D([], [], marker="o", ms=1.6, mew=0, color="0.1", lw=0.4), plt.Line2D([], [], color=OK["vermilion"], lw=1.1),
-             plt.Line2D([], [], color="0.5", lw=0.8, ls=(0, (3, 1.5)))]
-        leg = fig.legend(h, ["observed", r"fit with $\lambda$", r"fit without $\lambda$"], loc="lower left",
-                         bbox_to_anchor=(0.0, 0.0), ncol=3, fontsize=big, handlelength=2.2, columnspacing=1.6, borderaxespad=0.0)
-        # key to the two numbers in each panel, on the legend row; legend and key are centered together under the panels
+             plt.Line2D([], [], color="0.5", lw=0.8, ls=(0, (3, 1.5))), plt.Line2D([], [], color=OK["blue"], lw=0.8, ls=LAMBDA_DASH)]
+        leg = fig.legend(h, ["observed", r"fit with $\lambda$", r"fit without $\lambda$", r"$\lambda$ alone"], loc="lower left",
+                         bbox_to_anchor=(0.0, 0.0), ncol=4, fontsize=big, handlelength=2.2, columnspacing=1.6, borderaxespad=0.0)
+        # key to the number in each panel, on the legend row; legend and key are centered together under the panels
         kw = dict(fontsize=big)
-        key = HPacker(children=[TextArea("0.4", textprops=dict(color="0.25", **kw)), TextArea(r" $\chi^2$ per degree of freedom", textprops=kw),
-                                TextArea("      0.0025", textprops=dict(color=OK["blue"], **kw)), TextArea(" redshift", textprops=kw)],
+        key = HPacker(children=[TextArea("0.0025", textprops=dict(color="white", bbox=dict(facecolor="0.1", edgecolor="none", pad=1.5), **kw)),
+                                TextArea("  redshift", textprops=kw)],
                       align="baseline", pad=0, sep=0)
         kbox = AnchoredOffsetbox(loc="lower left", child=key, pad=0, borderpad=0, frameon=False,
                                  bbox_to_anchor=(0.0, 0.0), bbox_transform=fig.transFigure)
         fig.add_artist(kbox); fig.canvas.draw()
         inv = fig.transFigure.inverted(); lb = leg.get_window_extent().transformed(inv); kb = kbox.get_window_extent().transformed(inv)
         tb = leg.get_texts()[0].get_window_extent().transformed(inv); gap = 0.03
-        x0 = 0.5325 - (lb.width + gap + kb.width) / 2
-        leg.set_bbox_to_anchor((x0, 0.0), transform=fig.transFigure)
-        kbox.set_bbox_to_anchor((x0 + lb.width + gap, tb.y0 - (kb.height - tb.height) / 2), transform=fig.transFigure)
+        xl = xc - (lb.width + gap + kb.width) / 2
+        leg.set_bbox_to_anchor((xl, 0.0), transform=fig.transFigure)
+        kbox.set_bbox_to_anchor((xl + lb.width + gap, tb.y0 - (kb.height - tb.height) / 2), transform=fig.transFigure)
         figs.append(fig)
     return figs
-
 
 if __name__ == "__main__":
     mm = read_mass_models(os.path.join(HERE, "MassModels_Lelli2016c.mrt"))
