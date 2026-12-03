@@ -11,6 +11,8 @@ Fits per galaxy:
   2. with the term, the galaxy's own R    (two parameters, U and R)
   3. the same with the term free to take either sign (s = +-c^2/R^2)
   4. gas and stars with a pseudo-isothermal halo   (three parameters; a yardstick for chi^2)
+  4b. modified Newtonian dynamics (MOND), v^2 = Vbar^2 / (1 - exp(-sqrt(g_bar/a0))) with g_bar = Vbar^2/r and
+      a0 = A0_MOND for all galaxies (one parameter, U)
   5. as 2, with distance and inclination as extra parameters held by SPARC's quoted errors
   6. as 1 and 2 with U limited to U_LIM (a footnote of the paper)
   6b. as 2 with one R shared by all galaxies (a footnote of the paper)
@@ -24,7 +26,7 @@ rising (slope above 0.3), intermediate (0.1 to 0.3), flat (-0.1 to 0.1), falling
 Data (next to this script): MassModels_Lelli2016c.mrt and SPARC_Lelli2016c.mrt from
 Lelli, McGaugh & Schombert 2016, AJ 152, 157 (https://astroweb.case.edu/SPARC/).
 Outputs: sparc_rotation_fits.csv, sparc_rotation_stats.txt, rotation_examples, rotation_summary and
-rotation_thumbnails_1 to _3 (.pdf for JHEP, .png previews). The captions are in the paper (LaTeX).
+rotation_thumbnails_1 to _7 (.pdf for JHEP, .png previews). The captions are in the paper (LaTeX).
 In rotation_examples, panel b of rotation_summary and the thumbnails the horizontal axis is the angular radius, r/D with SPARC's distance D.
 Redshifts printed in those figures are read from sparc_ned_redshifts.csv (fetch_ned_redshifts.py; NASA/IPAC Extragalactic Database).
 
@@ -54,6 +56,7 @@ SHAPES = [("rising", "outer slope above 0.3", lambda x: x > 0.3),            # s
           ("flat", "outer slope \u22120.1 to 0.1", lambda x: (x >= -0.1) & (x <= 0.1)),
           ("falling", "outer slope below \u22120.1", lambda x: x < -0.1)]
 GOOD = 1.5                              # chi^2 per degree of freedom below this is counted
+A0_MOND = 1.2e-10                       # MOND's acceleration constant [m/s^2] (McGaugh, Lelli & Schombert 2016)
 EXAMPLES = [("UGC12732", "UGC 12732", "rising"), ("NGC4183", "NGC 4183", "flat")]
 H0 = 75.0                               # km/s/Mpc, as in the paper's Redshift section
 H0_SPARC = 73.0                         # km/s/Mpc, used by SPARC for its Hubble-flow distances
@@ -122,6 +125,22 @@ def fit_halo(a, lo=U_LO, hi=U_HI):
                for V0 in (50, 150, 300) for rc0 in (0.5, 3, 10))
 
 
+def vmond(a, u, a0=A0_MOND):
+    """MOND with the function of the radial acceleration relation: g = g_bar / (1 - exp(-sqrt(g_bar/a0)))."""
+    vb2 = np.clip(a["gas"] + u * a["star"], 0, None); y = vb2 / a["r"] / (a0 * KPC_M / 1e6)      # g_bar / a0
+    out = np.zeros_like(vb2); ok = y > 0; out[ok] = vb2[ok] / (1 - np.exp(-np.sqrt(y[ok])))
+    return np.sqrt(out)
+
+
+def fit_mond(a, lo=U_LO, hi=U_HI, a0=A0_MOND):
+    """Best chi^2 and U for MOND; a0 is fixed, so U is the only free parameter."""
+    f = lambda u: np.sum(((a["v"] - vmond(a, u, a0)) / a["e"]) ** 2)
+    top = min(hi, 50.0); us = np.unique(np.clip(np.concatenate([np.linspace(0, 3, 121), np.linspace(3.1, 50, 80)]), lo, top))
+    cs = [f(u) for u in us]; j = int(np.argmin(cs))
+    o = minimize_scalar(f, bounds=(us[max(j - 1, 0)], us[min(j + 1, len(us) - 1)]), method="bounded", options=dict(xatol=1e-6))
+    return (o.fun, o.x) if o.fun < cs[j] else (cs[j], us[j])
+
+
 def fit_nuisance(a, D0, eD, i0, ei, lo=U_LO, hi=U_HI):
     """As fit_us, with distance D and inclination i as parameters held by Gaussian terms (D0, eD), (i0, ei).
     At fixed angles r scales as D, the baryonic v^2 as D, and the observed v as sin(i0)/sin(i)."""
@@ -165,6 +184,7 @@ def run(mm, gal, full=True):
         if full:
             c_sig, u_sig, s_sig = fit_us(a, signed=True)
             c_halo = fit_halo(a)
+            c_mond, u_mond = fit_mond(a)
             c_nui, D_nui, i_nui = fit_nuisance(a, *gal.loc[gid, ["D", "eD", "Inc", "eInc"]])
             cl_bar, _ = fit_u(a, 0.0, *U_LIM); cl_own, ul_own, sl_own = fit_us(a, *U_LIM); cl_sig, _, sl_sig = fit_us(a, *U_LIM, signed=True)
             x2 = g.Vobs.values ** 2 - (a["gas"] + U_REF * a["star"]); pos = x2 > 0
@@ -174,7 +194,8 @@ def run(mm, gal, full=True):
                      chi2r_nui=c_nui / (n - 2), pull_D=(D_nui - gal.D[gid]) / gal.eD[gid], pull_inc=(i_nui - gal.Inc[gid]) / gal.eInc[gid],
                      chi2r_bar_lim=cl_bar / (n - 1), chi2r_own_lim=cl_own / (n - 2), ups_own_lim=ul_own,
                      R_own_lim=C_KMS / np.sqrt(sl_own) / 1e3 if sl_own > 1e-12 else np.inf, s_signed_lim=sl_sig,
-                     Rimp_out_in=(np.nanmedian(Rimp[-k3:]) / np.nanmedian(Rimp[:k3])) if n >= 6 and np.isfinite(Rimp[-k3:]).any() and np.isfinite(Rimp[:k3]).any() else np.nan)
+                     Rimp_out_in=(np.nanmedian(Rimp[-k3:]) / np.nanmedian(Rimp[:k3])) if n >= 6 and np.isfinite(Rimp[-k3:]).any() and np.isfinite(Rimp[:k3]).any() else np.nan,
+                     chi2_mond=c_mond, chi2r_mond=c_mond / (n - 1), ups_mond=u_mond)
         rows.append(d)
     return pd.DataFrame(rows).set_index("ID")
 
@@ -244,9 +265,12 @@ def statistics(res, mm, gal):
     sel = [(k, f(res.slope_out)) for k, _, f in SHAPES]
     add(f"galaxies {len(res)}, points {int(res.n.sum())}; outer slope: " + ", ".join(f"{k} {int(v.sum())}" for k, v in sel) + f", undefined {int(res.slope_out.isna().sum())}")
     add(f"mass-to-light ratio free; chi2/dof: median (number below {GOOD})")
-    for lab, c in [("gas and stars alone", "chi2r_bar"), ("with the term, own R", "chi2r_own"), ("halo", "chi2r_halo"), ("own R, distance and inclination free", "chi2r_nui")]:
+    for lab, c in [("gas and stars alone", "chi2r_bar"), ("with the term, own R", "chi2r_own"), ("halo", "chi2r_halo"), ("MOND", "chi2r_mond"), ("own R, distance and inclination free", "chi2r_nui")]:
         add(f"  {lab:38s} all {med(res[c]):6.2f} ({good(res[c]):3d})   " + "   ".join(f"{k} {med(res[c][v]):6.2f} ({good(res[c][v]):2d})" for k, v in sel))
     add(f"term lowers chi2 in {int((res.chi2_own < res.chi2_bar - 1e-6).sum())} galaxies")
+    um = res.ups_mond
+    add(f"MOND (a0 = {A0_MOND:.1e} m/s^2 for all galaxies; ratio free): chi2/dof below that of the term in {int((res.chi2r_mond < res.chi2r_own).sum())} of {len(res)} galaxies; "
+        f"fitted ratio 16% {um.quantile(0.16):.2f}, median {um.median():.2f}, 84% {um.quantile(0.84):.2f}; at zero: {int((um < 1e-3).sum())}")
     pos, neg = res.s_signed > 0, res.s_signed < 0
     add(f"signed term: anti-de Sitter sign {pos.sum()}, de Sitter sign {neg.sum()}; with chi2 lowered by more than 9: {int((pos & (res.dchi2_signed > 9)).sum())} and {int((neg & (res.dchi2_signed > 9)).sum())}")
     u = res.ups_own
@@ -320,8 +344,8 @@ def examples_figure(mm, res, zned=None):
     for ax, (gid, name, kind) in zip(axs, EXAMPLES):
         g = mm[mm.ID == gid]; a = arrays(g); r = res.loc[gid]; s = (C_KMS / r.R_own / 1e3) ** 2
         x = arcmin(g.r.values, r.D); rr = np.linspace(0, g.r.max() * 1.03, 200)
-        ax.plot(x, np.sqrt(np.abs(a["gas"])), color=OK["sky"], lw=1.1, ls=(0, (1, 1.5)), label="gas")
-        ax.plot(x, np.sqrt(r.ups_own * a["star"]), color=OK["orange"], lw=1.1, ls=(0, (4, 2)), label="stars")
+        ax.plot(x, np.sqrt(np.abs(a["gas"])), color="0.60", lw=1.1, ls=(0, (1, 1.5)), label="gas")              # ordinary matter in gray:
+        ax.plot(x, np.sqrt(r.ups_own * a["star"]), color="0.35", lw=1.1, ls=(0, (4, 2)), label="stars")          # the fit and the term keep the colors
         ax.plot(arcmin(rr, r.D), np.sqrt(s) * rr, color=OK["blue"], lw=1.1, ls=(0, (5, 1.5, 1, 1.5)), label=r"$\lambda$")
         ax.plot(x, vmodel(a, r.ups_own, s), color=OK["vermilion"], lw=1.7, label="quadrature sum")
         ax.errorbar(x, g.Vobs, yerr=g.eV, fmt="o", ms=2.6, color="0.1", elinewidth=0.6, capsize=0, zorder=5, label="observed")
@@ -422,11 +446,12 @@ def scale_bar(width_arcmin, most=0.30):
     return L, (f"{L:g}\u2033" if L < 60 else f"{L / 60:g}\u2032")
 
 
-def thumbnail_figures(mm, res, zned, nrow=5, ncol=5, label=9.0, big=7.0, small=6.0, order="z", pictures=None):
+def thumbnail_figures(mm, res, zned, nrow=5, ncol=5, label=9.0, big=7.0, small=6.0, order="z", pictures=None, mond=False):
     """All galaxies on pages of nrow x ncol panels. Above each curve is a picture of the galaxy with its major axis
     horizontal (fetch_galaxy_images.py), with a scale bar in arcseconds or arcminutes; above the picture are the name of the galaxy and the redshift
     listed by NED. A dagger after the name marks a picture with a survey artifact. The curve panel shows the measured
     speeds and the fit with the term; its horizontal axis is the angular radius, r/D with SPARC's distance D, in arcminutes.
+    mond=True adds the MOND fit to each panel (not used for the paper).
     order="z" (the paper) gives one sequence in order of redshift and "slope" one in order of outer slope; "survey" groups
     the galaxies by the survey of the picture, each group starting on a new row with a card that names the survey, in
     order of redshift within a group; "shape" groups them by the shape of the curve. No type is smaller than 6 points. Returns one figure per page."""
@@ -435,9 +460,12 @@ def thumbnail_figures(mm, res, zned, nrow=5, ncol=5, label=9.0, big=7.0, small=6
     def panel(ax, g, r):
         a = arrays(g); s = 0.0 if not np.isfinite(r.R_own) else (C_KMS / r.R_own / 1e3) ** 2
         x = arcmin(g.r.values, r.D)
+        vm = vmond(a, r.ups_mond) if mond else np.zeros(1)
+        if mond:
+            ax.plot(x, vm, color=OK["blue"], lw=0.9, ls=(0, (4, 1.5)))
         ax.plot(x, vmodel(a, r.ups_own, s), color=OK["vermilion"], lw=1.0)
         ax.errorbar(x, g.Vobs, yerr=g.eV, fmt="o", ms=1.3, mew=0, color="0.1", elinewidth=0.4, capsize=0, zorder=5)
-        top = max((g.Vobs + g.eV).max(), vmodel(a, r.ups_own, s).max())
+        top = max((g.Vobs + g.eV).max(), vmodel(a, r.ups_own, s).max(), vm.max())
         ax.set_ylim(0, 1.08 * top); ax.set_xlim(0, x.max() * 1.06)
         ax.xaxis.set_major_locator(MaxNLocator(3, steps=[1, 2, 5, 10])); ax.yaxis.set_major_locator(MaxNLocator(2, steps=[1, 2, 5, 10]))
         ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))                   # 0, 0.5, 1: no "0.0" beside the zero of the other axis
@@ -517,7 +545,10 @@ def thumbnail_figures(mm, res, zned, nrow=5, ncol=5, label=9.0, big=7.0, small=6
         fig.text(xc, 0.31 / H, "angular radius (arcmin)", fontsize=label, ha="center")           # 9 pt, as in the examples figure: the exponent is 6 pt
         fig.text(0.010, (BOT + (H - BOT - TOP) / 2) / H, r"rotation velocity (km s$^{-1}$)", fontsize=label, rotation=90, va="center")
         h = [plt.Line2D([], [], marker="o", ms=2.0, mew=0, color="0.1", lw=0.5), plt.Line2D([], [], color=OK["vermilion"], lw=1.2)]
-        leg = fig.legend(h, ["observed", "fit"], loc="lower left", bbox_to_anchor=(0.0, 0.0), ncol=2, fontsize=big, handlelength=2.2,
+        names = ["observed", "fit"]
+        if mond:
+            h.append(plt.Line2D([], [], color=OK["blue"], lw=1.1, ls=(0, (4, 1.5)))); names = ["observed", r"fit with $\lambda$", "MOND"]
+        leg = fig.legend(h, names, loc="lower left", bbox_to_anchor=(0.0, 0.0), ncol=len(h), fontsize=big, handlelength=2.2,
                          columnspacing=1.6, borderaxespad=0.0)
         # key to the number above each picture, on the legend row; legend and key are centered together under the panels
         kw = dict(fontsize=big)

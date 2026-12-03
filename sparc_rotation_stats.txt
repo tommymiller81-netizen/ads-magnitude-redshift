@@ -3,8 +3,10 @@ mass-to-light ratio free; chi2/dof: median (number below 1.5)
   gas and stars alone                    all  11.46 ( 25)   rising   3.75 ( 9)   intermediate   7.87 ( 5)   flat  21.03 ( 9)   falling  29.00 ( 1)
   with the term, own R                   all   2.25 ( 70)   rising   0.40 (26)   intermediate   1.92 (19)   flat   5.23 (19)   falling   7.71 ( 3)
   halo                                   all   0.47 (134)   rising   0.17 (31)   intermediate   0.36 (44)   flat   0.96 (46)   falling   1.51 (10)
+  MOND                                   all   3.08 ( 51)   rising   2.54 (13)   intermediate   2.71 (19)   flat   4.04 (15)   falling   7.44 ( 2)
   own R, distance and inclination free   all   2.09 ( 71)   rising   0.38 (26)   intermediate   1.87 (20)   flat   5.18 (19)   falling   5.46 ( 3)
 term lowers chi2 in 165 galaxies
+MOND (a0 = 1.2e-10 m/s^2 for all galaxies; ratio free): chi2/dof below that of the term in 77 of 175 galaxies; fitted ratio 16% 0.08, median 0.41, 84% 0.85; at zero: 21
 signed term: anti-de Sitter sign 165, de Sitter sign 10; with chi2 lowered by more than 9: 148 and 2
 fitted mass-to-light ratio (with the term): 16% 0.61, median 1.30, 84% 3.39, largest 15.3; below 0.2: 3, above 0.8: 125, above 2: 56, above 5: 12
 fitted mass-to-light ratio without the term: median 1.94; lower with the term in 165 of 175 galaxies
