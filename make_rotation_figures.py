@@ -57,7 +57,8 @@ SHAPES = [("rising", "outer slope above 0.3", lambda x: x > 0.3),            # s
           ("falling", "outer slope below \u22120.1", lambda x: x < -0.1)]
 GOOD = 1.5                              # chi^2 per degree of freedom below this is counted
 A0_MOND = 1.2e-10                       # MOND's acceleration constant [m/s^2] (McGaugh, Lelli & Schombert 2016)
-EXAMPLES = [("UGC12732", "UGC 12732", "rising"), ("NGC4183", "NGC 4183", "flat")]
+EXAMPLES = [("UGC04278", "UGC 4278", "rising"), ("UGC08490", "UGC 8490", "flat")]       # what typical_examples() returns
+EXAMPLE_RULE = dict(Q=1, points=15)     # SPARC quality flag and least number of points; no limit on inclination
 H0 = 75.0                               # km/s/Mpc, as in the paper's Redshift section
 H0_SPARC = 73.0                         # km/s/Mpc, used by SPARC for its Hubble-flow distances
 OK = dict(orange="#E69F00", sky="#56B4E9", green="#009E73", blue="#0072B2", vermilion="#D55E00")
@@ -259,6 +260,17 @@ def parameter_correlation(mm, res):
     return pd.Series(out)
 
 
+def typical_examples(res, shapes=("rising", "flat")):
+    """For each shape, the galaxy whose chi^2 per degree of freedom with the term is closest (in the logarithm) to the
+    median of all galaxies of that shape, among galaxies that pass EXAMPLE_RULE. Returns {shape: (ID, candidates)}."""
+    ok = (res.Q == EXAMPLE_RULE["Q"]) & (res.n >= EXAMPLE_RULE["points"]); out = {}
+    for name, _, f in SHAPES:
+        if name in shapes:
+            m = f(res.slope_out); d = np.abs(np.log(res.chi2r_own[ok & m] / res.chi2r_own[m].median())).sort_values(kind="stable")
+            out[name] = (d.index[0], len(d))
+    return out
+
+
 def statistics(res, mm, gal):
     L = []; add = L.append
     med = lambda c: float(np.nanmedian(c)); good = lambda c: int((c < GOOD).sum())
@@ -287,9 +299,14 @@ def statistics(res, mm, gal):
     add("equivalent density of the term, rho = 3c^2/(8 pi G R^2): " + "; ".join(
         f"{lab} {dens(v):.2e} kg/m^3 = {dens(v) / (MSUN / PC_M ** 3):.2e} Msun/pc^3" for lab, v in (("median R", q[1]), ("16% R", q[0]), ("84% R", q[2])))
         + "; the term equals the pull of ordinary matter of uniform density 2 rho")
+    typ = typical_examples(res)
+    add(f"examples: for each shape the galaxy with chi2/dof closest to the median of the shape, among galaxies with quality flag {EXAMPLE_RULE['Q']} "
+        f"and {EXAMPLE_RULE['points']} or more points: " + ", ".join(f"{k} {v[0]} (of {v[1]})" for k, v in typ.items())
+        + ("" if [v[0] for v in typ.values()] == [e[0] for e in EXAMPLES] else "; THE FIGURE SHOWS OTHER GALAXIES: " + ", ".join(e[0] for e in EXAMPLES)))
     for gid, name, kind in EXAMPLES:
-        r = res.loc[gid]
-        add(f"  {name} ({kind}): {int(r.n)} points, ratio {r.ups_own:.2f}, R {r.R_own:.1f} Mpc, chi2/dof {r.chi2r_own:.2f} (gas and stars alone {r.chi2r_bar:.2f}); outer slope {r.slope_out:.2f}")
+        r = res.loc[gid]; m = [f for k, _, f in SHAPES if k == kind][0](res.slope_out)
+        add(f"  {name} ({kind}): {int(r.n)} points, ratio {r.ups_own:.2f}, R {r.R_own:.1f} Mpc, chi2/dof {r.chi2r_own:.2f} (gas and stars alone {r.chi2r_bar:.2f}; "
+            f"halo {r.chi2r_halo:.2f}; MOND {r.chi2r_mond:.2f}; median of the {int(m.sum())} {kind} curves {res.chi2r_own[m].median():.2f}); outer slope {r.slope_out:.2f}; inclination {gal.Inc[gid]:.0f} deg")
     pl, ng = res.s_signed_lim > 0, res.s_signed_lim < 0
     add(f"footnote, ratio limited to {U_LIM[0]}-{U_LIM[1]}: median chi2/dof {med(res.chi2r_own_lim):.2f} with the term ({good(res.chi2r_own_lim)} below {GOOD}), {med(res.chi2r_bar_lim):.2f} without; "
         f"median R {res.R_own_lim.median():.1f} Mpc; anti-de Sitter sign {pl.sum()}, de Sitter sign {ng.sum()}; ratio at the upper limit {int((res.ups_own_lim > U_LIM[1] - 1e-3).sum())}")
@@ -337,8 +354,8 @@ def save(fig, out):
 
 
 def examples_figure(mm, res, zned=None):
-    """Example fits, with no text inside the panels (the caption of the paper gives the fitted values). The panels share
-    the vertical scale. The horizontal axis is the angular radius, r/D with SPARC's distance D, in arcminutes."""
+    """Example fits, with no text inside the panels (the caption of the paper gives the fitted values): a rising and a
+    flat curve, chosen by typical_examples(). Above each panel are the shape and the name. The panels share the vertical scale. The horizontal axis is the angular radius, r/D with SPARC's distance D, in arcminutes."""
     fig, axs = plt.subplots(1, len(EXAMPLES), figsize=(5.9, 2.7), sharey=True, gridspec_kw=dict(wspace=0.10))
     top = 0.0
     for ax, (gid, name, kind) in zip(axs, EXAMPLES):
@@ -351,7 +368,9 @@ def examples_figure(mm, res, zned=None):
         ax.errorbar(x, g.Vobs, yerr=g.eV, fmt="o", ms=2.6, color="0.1", elinewidth=0.6, capsize=0, zorder=5, label="observed")
         top = max(top, (g.Vobs + g.eV).max(), vmodel(a, r.ups_own, s).max())
         ax.set_xlim(0, x.max() * 1.05); ax.xaxis.set_major_locator(MaxNLocator(5, steps=[1, 2, 5, 10]))
-        ax.text(0.0, 1.03, name, transform=ax.transAxes, fontsize=9, fontweight="bold", va="bottom")
+        head = ax.text(0.0, 1.03, f"{kind.capitalize()} curve", transform=ax.transAxes, fontsize=9, fontweight="bold", va="bottom")
+        fig.canvas.draw(); x1 = head.get_window_extent().transformed(ax.transAxes.inverted()).x1
+        ax.text(x1 + 0.03, 1.03, name, transform=ax.transAxes, fontsize=9, va="bottom")
     axs[0].set_ylim(0, 20 * np.ceil(1.05 * top / 20)); axs[0].yaxis.set_major_locator(MultipleLocator(20))
     axs[0].set_ylabel(r"rotation velocity (km s$^{-1}$)")
     fig.text(0.5, 0.0, "angular radius (arcmin)", fontsize=9, ha="center", va="top")            # one label for the panels
