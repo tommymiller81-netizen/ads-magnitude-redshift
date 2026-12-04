@@ -3,7 +3,7 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23587580.svg)](https://doi.org/10.5281/zenodo.23587580)
 
 This repository reproduces the data selection, absolute-magnitude statistics and
-comparison figures in T. Miller, *De Sitter reconsidered: redshift, rotation, and the rest* (2026), prepared for submission to JHEP. It compares the Hubble relation
+comparison figures in T. Miller, *De Sitter reconsidered: redshift and rotation* (2026), prepared for submission to JHEP. It compares the Hubble relation
 (q₀ = 1) with the de Sitter magnitude–redshift relation (appendix C of the paper) in three samples observed about a decade apart: the CfA Redshift Catalogue with the Hewitt & Burbidge quasar catalog (observations to 1995), SDSS-I/II (2000–2008) and DESI DR1 (2021–2022). The de Sitter relation used here is eq. (7) of Miller & Miller (1995), Ap&SS 227, 53. The repository also holds the scripts for the paper's supernova comparison (section 5), rotation-curve fits (section 6) comparison of the redshift-cutoff prediction with quasars and strong radio sources (section 7) and the test of the rotation term in galaxy clusters (section 8).
 
 | Script | Reproduces | Run time |
