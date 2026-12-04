@@ -1,0 +1,14 @@
+clusters: 12 (X-COP; hydrostatic masses, H0 = 70)
+median r500 1.23 Mpc, median r200 1.98 Mpc
+gas + stars as a fraction of the mass: median 0.155 inside r500, 0.164 inside r200 (stars 0.015 adopted for all)
+R at r500: median 286 Mpc, range 279 to 296
+R at r200: median 453 Mpc, range 437 to 483
+R at r200 over R at r500: median 1.59, range 1.56 to 1.63; above 1 in 12 of 12
+circular speed sqrt(G M500 / r500): median 1405 km/s
+acceleration not supplied by gas and stars at r500: median 4.38e-11 m/s^2, range 3.74e-11 to 5.12e-11 (galaxies, sparc_rotation_stats.txt: median 3.4e-11)
+acceleration not supplied by gas and stars at r200: median 2.65e-11 m/s^2, range 2.41e-11 to 3.42e-11 (galaxies, sparc_rotation_stats.txt: median 3.4e-11)
+de Sitter distances (R = 253 Mpc) over published distances: median 0.34, range 0.29 to 0.39 (z 0.0473 to 0.0909)
+R at r500 with de Sitter distances: median 92 Mpc, range 77 to 107 (distance factor alone: median 97); median radius 0.41 Mpc
+R at r200 with de Sitter distances: median 145 Mpc, range 121 to 169 (distance factor alone: median 155); median radius 0.66 Mpc
+term with the rotation median R = 46.2 Mpc at the median r500: c r/R = 7998 km/s
+Jackson 1970 (MNRAS 148, 249), lambda in s^-2 converted with R = c sqrt(3/|lambda|): 2.9e-33 -> 312 Mpc, 7.3e-34 -> 623 Mpc, 5.0e-34 -> 753 Mpc, 1.3e-34 -> 1476 Mpc

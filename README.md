@@ -4,7 +4,7 @@
 
 This repository reproduces the data selection, absolute-magnitude statistics and
 comparison figures in T. Miller, *De Sitter reconsidered: redshift, rotation, and the rest* (2026), prepared for submission to JHEP. It compares the Hubble relation
-(q₀ = 1) with the de Sitter magnitude–redshift relation (appendix C of the paper) in three samples observed about a decade apart: the CfA Redshift Catalogue with the Hewitt & Burbidge quasar catalog (observations to 1995), SDSS-I/II (2000–2008) and DESI DR1 (2021–2022). The de Sitter relation used here is eq. (7) of Miller & Miller (1995), Ap&SS 227, 53. The repository also holds the scripts for the paper's supernova comparison (section 5), rotation-curve fits (section 6) and comparison of the redshift-cutoff prediction with quasars and strong radio sources (section 7).
+(q₀ = 1) with the de Sitter magnitude–redshift relation (appendix C of the paper) in three samples observed about a decade apart: the CfA Redshift Catalogue with the Hewitt & Burbidge quasar catalog (observations to 1995), SDSS-I/II (2000–2008) and DESI DR1 (2021–2022). The de Sitter relation used here is eq. (7) of Miller & Miller (1995), Ap&SS 227, 53. The repository also holds the scripts for the paper's supernova comparison (section 5), rotation-curve fits (section 6) comparison of the redshift-cutoff prediction with quasars and strong radio sources (section 7) and the test of the rotation term in galaxy clusters (section 8).
 
 | Script | Reproduces | Run time |
 |---|---|---|
@@ -16,6 +16,7 @@ comparison figures in T. Miller, *De Sitter reconsidered: redshift, rotation, an
 | `make_supernova_figure.py` | the supernova figure: absolute magnitudes of Pantheon+ Type Ia supernovae under the de Sitter relation, the Hubble relation (q₀ = 1) and flat ΛCDM, each relative to its overall median, on the axes of the redshift figure; PDF and PNG. It prints the numbers quoted in the paper's "Standard candles" subsection | seconds (includes a 0.6 MB download) |
 | `make_rotation_figures.py` | the rotation section: fits of an anti-de Sitter term to the 175 SPARC rotation curves, the paper's rotation table, two figures and seven pages of all fits with a picture of each galaxy (appendix C); PDF and PNG; `sparc_rotation_fits.csv` and `sparc_rotation_stats.txt` | ~1 min |
 | `cutoff_data.py` | the cutoff comparison figure: redshift distributions of SDSS quasars and of the radio-selected Parkes, 2-Jy and 3CRR samples against the predicted curve (section 7); PDF and PNG; `cutoff_data_stats.txt` | seconds (includes 8 MB of downloads) |
+| `cluster_test.py` | the cluster section: the radius R for which the term of the rotation section supplies the mass of a galaxy cluster not supplied by gas and stars, for the 12 X-COP clusters in `cluster_data_table.csv`; `cluster_stats.txt` and `cluster_implied_R.csv` | <1 s |
 | `make_figure.py` | supplementary figures from earlier versions: joint distributions of absolute magnitude (with galaxy and quasar running medians) and of apparent magnitude; PDF and PNG | ~1 min |
 
 ## Quick start
@@ -32,6 +33,7 @@ python fetch_ned_redshifts.py          # optional: refreshes sparc_ned_redshifts
 python fetch_galaxy_images.py          # optional: rebuilds galaxy_images.jpg and galaxy_images.csv from the sky surveys (about 5 min)
 python make_rotation_figures.py        # needs the two SPARC files (section 6); writes rotation_examples, rotation_summary, rotation_thumbnails_1 to _7 (.png/.pdf), sparc_rotation_fits.csv, sparc_rotation_stats.txt
 python cutoff_data.py                  # writes cutoff_data (.png/.pdf) and cutoff_data_stats.txt; downloads four VizieR tables (section 7)
+python cluster_test.py                 # writes cluster_stats.txt and cluster_implied_R.csv from cluster_data_table.csv (section 8)
 python make_figure.py                  # optional: supplementary figures absolute_magnitude_cfa_sdss_desi and apparent_magnitude_cfa_sdss_desi
 ```
 
@@ -222,13 +224,27 @@ If `Pantheon+SH0ES.dat` is present (run `make_supernova_figure.py` first), the s
 
 The last column is the probability of the observed redshifts under the predicted distribution. Only measured redshifts are used: 368 of the 441 Parkes quasars, 191 of the 233 2-Jy sources and 171 of the 173 3CRR sources have them. The Parkes sample is limited to quasars because most of its galaxies and BL Lac objects have no redshift; its range starts at z = 0.15 so that it includes 3C 273 (z = 0.158), which is also in the 2-Jy sample. These subsets are complete only if D_L = r₁; section 5 compares that relation with supernovae. All numbers are in `cutoff_data_stats.txt`.
 
+## 8. Clusters of galaxies (X-COP)
+
+`cluster_test.py` applies the term of section 6 to galaxy clusters. For each cluster it finds the radius R for which the term, (c r/R)², equals the part of G M(<r)/r that gas and stars do not supply:
+
+R = c r^(3/2) / √[G M (1 − f_gas − f_star)].
+
+The data are in `cluster_data_table.csv`. The test uses its 12 X-COP rows that have a gas fraction: radii and hydrostatic masses from Ettori et al. (2019, A&A 621, A39, Table 1) and gas fractions from Eckert et al. (2019, A&A 621, A40, Table 2), at r500 and r200, the radii inside which the mean density is 500 and 200 times the critical density (flat model, Ω_m = 0.3, H₀ = 70 km s⁻¹ Mpc⁻¹). The stellar fraction is the single value adopted by Eckert et al., 0.015. The other rows of the table (Vikhlinin et al. 2006 and the Coma cluster) are not used by the script.
+
+Because r500 and r200 are defined by the mean density inside them, R at those radii equals (c/H) √[2/(Δ (1 − f_gas − f_star))] with Δ = 500 or 200; it depends on the cluster only through its gas fraction and redshift.
+
+Results (`cluster_stats.txt`): gas and stars are a median 0.155 of the mass inside r500 and 0.164 inside r200; the median R is 286 Mpc at r500 (median 1.23 Mpc) and 453 Mpc at r200 (median 1.98 Mpc), against 46 Mpc for the rotation curves. The term must pull inward, as for galaxies.
+
+The script also rescales the published values to de Sitter distances, D = R_dS √[1 − (1 + z)⁻²] with R_dS = 253 Mpc (the Cepheid calibration of section 6), in place of the angular-diameter distances of the published analysis. A radius and a hydrostatic mass scale with the distance, and a gas fraction with its 3/2 power. The distances fall to a median 0.34 of their published values and the median R to 92 Mpc and 145 Mpc. This is a rescaling of the published numbers, not a new analysis of the X-ray data, and the clusters (z = 0.047 to 0.091) lie beyond the redshifts of the calibration (z < 0.02).
+
 ## Citing this code
 
 Please cite the Zenodo archive: T. Miller, *Magnitude–redshift analysis of CfA, SDSS and DESI galaxies and quasars*, Zenodo (2026), doi:[10.5281/zenodo.23587580](https://doi.org/10.5281/zenodo.23587580). This DOI always resolves to the latest version. Version v1.1.0 is doi:[10.5281/zenodo.23617979](https://doi.org/10.5281/zenodo.23617979); v1.0.0 is doi:[10.5281/zenodo.23587581](https://doi.org/10.5281/zenodo.23587581).
 
 ## Data credits
 
-For the cutoff comparison, please cite Shen et al. (2011, ApJS 194, 45), Jackson et al. (2002, A&A 386, 97), Wall & Peacock (1985, MNRAS 216, 173) and Laing, Riley & Longair (1983, MNRAS 204, 151). For the supernova and rotation scripts, please cite Pantheon+ (Scolnic et al. 2022, ApJ 938, 113), the Cepheid distances of Riess et al. (2022, ApJL 934, L7) and SPARC (Lelli, McGaugh & Schombert 2016, AJ 152, 157). When using these data, please cite the CfA Redshift Catalogue (Huchra et al. 1995, CDS VII/193) and its description (Huchra et al. 1992, Bull. Inf. CDS 41, 31), the Hewitt & Burbidge (1993) quasar catalog, SDSS DR17 (Abdurro'uf et al. 2022), DR16Q (Lyke et al. 2020), DESI DR1 (DESI Collaboration 2026) and Astro Data Lab (Nikutta et al. 2020).
+For the cutoff comparison, please cite Shen et al. (2011, ApJS 194, 45), Jackson et al. (2002, A&A 386, 97), Wall & Peacock (1985, MNRAS 216, 173) and Laing, Riley & Longair (1983, MNRAS 204, 151). For the supernova and rotation scripts, please cite Pantheon+ (Scolnic et al. 2022, ApJ 938, 113), the Cepheid distances of Riess et al. (2022, ApJL 934, L7) and SPARC (Lelli, McGaugh & Schombert 2016, AJ 152, 157). For the cluster test, please cite Ettori et al. (2019, A&A 621, A39) and Eckert et al. (2019, A&A 621, A40). When using these data, please cite the CfA Redshift Catalogue (Huchra et al. 1995, CDS VII/193) and its description (Huchra et al. 1992, Bull. Inf. CDS 41, 31), the Hewitt & Burbidge (1993) quasar catalog, SDSS DR17 (Abdurro'uf et al. 2022), DR16Q (Lyke et al. 2020), DESI DR1 (DESI Collaboration 2026) and Astro Data Lab (Nikutta et al. 2020).
 
 ## License
 
